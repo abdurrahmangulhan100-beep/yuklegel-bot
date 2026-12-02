@@ -455,7 +455,7 @@ export const LoadCard = memo(function LoadCard({ load, searchQuery = "", isFavor
     >
       {load.urgent && <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#e5522f] to-[#f4a259]" />}
 
-      <div className="flex flex-1 flex-col gap-3 p-3.5 sm:gap-3.5 sm:p-4">
+      <div className="flex flex-1 flex-col gap-2.5 p-3 sm:gap-3.5 sm:p-4">
         {/* Üst: yüklenme zamanı + favori / menü */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">
@@ -481,6 +481,15 @@ export const LoadCard = memo(function LoadCard({ load, searchQuery = "", isFavor
 
         {/* Güzergâh: Çıkış — tır — Varış, km tırın altında */}
         <RouteRow load={load} route={route} places={places} query={cleanQuery} onCitySearch={onCitySearch} />
+
+        {/* Hızlı bilgi: yalnızca ilandan bulunabilen ton / zaman / ücret */}
+        {(load.tonnage || load.timing || hasPrice) && (
+          <div className="flex flex-wrap gap-1.5">
+            {load.tonnage && <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-[12px] font-bold text-foreground"><Weight aria-hidden className="size-3.5 text-brand" />{load.tonnage}</span>}
+            {load.timing && <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-[12px] font-bold text-foreground"><Clock aria-hidden className="size-3.5 text-brand" />{load.timing}</span>}
+            {hasPrice && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[12px] font-extrabold text-emerald-700 dark:text-emerald-400"><Wallet aria-hidden className="size-3.5" />{load.price}</span>}
+          </div>
+        )}
 
         {/* İlan metni: botdan geldiği gibi, sembolsüz; uzunsa solar ve tamamı detayda */}
         <div className="flex-1">
@@ -513,14 +522,14 @@ export const LoadCard = memo(function LoadCard({ load, searchQuery = "", isFavor
           <div className="grid grid-cols-2 gap-2.5">
             <button
               onClick={handleCall}
-              className="flex h-11 items-center justify-center gap-2 rounded-xl bg-brand text-sm font-semibold text-white active:scale-[0.98] active:opacity-90"
+              className="flex h-12 items-center justify-center gap-2 rounded-xl bg-brand text-[15px] font-bold text-white shadow-sm active:scale-[0.98] active:opacity-90"
             >
               <Phone className="size-[17px]" />
               Ara
             </button>
             <button
               onClick={handleWhatsApp}
-              className="flex h-11 items-center justify-center gap-2 rounded-xl border border-emerald-600/30 bg-emerald-600/10 text-sm font-semibold text-emerald-700 active:scale-[0.98] active:bg-emerald-600/20"
+              className="flex h-12 items-center justify-center gap-2 rounded-xl border border-emerald-600/30 bg-emerald-600/10 text-[15px] font-bold text-emerald-700 active:scale-[0.98] active:bg-emerald-600/20 dark:text-emerald-400"
             >
               <MessageCircle className="size-[17px]" />
               WhatsApp
@@ -668,7 +677,7 @@ function TripStatsInner({ from, to, fromDistrict, toDistrict }: { from?: string;
     </div>
   )
   return (
-    <div className={cn("mt-3 grid divide-x divide-border/70 rounded-xl bg-card/80 py-2.5 ring-1 ring-border/60", cost !== null ? "grid-cols-3" : "grid-cols-2")}>
+    <div className={cn("mt-2.5 grid divide-x divide-border/70 rounded-xl bg-card/80 py-2.5 ring-1 ring-border/60", cost !== null ? "grid-cols-3" : "grid-cols-2")}>
       <Cell icon={RouteIcon} label="Mesafe" value={`${pre}${nf(r.km)} km`} />
       <Cell icon={Fuel} label="Yakıt" value={`${pre}${nf(liters)} lt`} />
       {cost !== null && <Cell icon={Wallet} label="Gider" value={`${pre}₺${nf(cost)}`} brand />}
@@ -686,12 +695,12 @@ function RouteRow({ load, route, places, query, onCitySearch }: {
   const hasVeh = !isMissing(load.vehicle)
   const vehicleText = hasVeh ? <span className="mt-1.5 inline-flex max-w-full items-center gap-1 rounded-full bg-card px-2.5 py-1 text-[11px] font-bold text-foreground/80 ring-1 ring-border"><Truck aria-hidden className="size-3 shrink-0 text-brand" /><span className="truncate">{load.vehicle}</span></span> : null
   return (
-    <div className="rounded-2xl bg-gradient-to-br from-muted/80 to-muted/30 px-3.5 py-3.5 ring-1 ring-border/60 sm:px-4">
+    <div className="rounded-2xl bg-gradient-to-br from-muted/80 to-muted/30 px-3 py-3 ring-1 ring-border/60 sm:px-4 sm:py-3.5">
       {route ? (
         <div className="flex items-center gap-2.5">
           <Place dot="bg-emerald-500" caption="Çıkış" name={route.from} label={highlightMatch(route.from, query)} sub={load.fromDistrict ?? load.districtOf?.[route.from]} align="left" onClick={onCitySearch ? () => onCitySearch(route.from) : undefined} />
-          <div className="flex w-[104px] shrink-0 flex-col items-center sm:w-[132px]">
-            <VehicleIcon vehicle={load.vehicle} className="h-11 w-full sm:h-14" />
+          <div className="flex w-[92px] shrink-0 flex-col items-center sm:w-[132px]">
+            <VehicleIcon vehicle={load.vehicle} className="h-10 w-full sm:h-14" />
             <div aria-hidden className="mt-1 flex w-full items-center">
               <i className="size-2 shrink-0 rounded-full bg-emerald-500" />
               <span className="mx-1 h-0 flex-1 border-t-2 border-dashed border-muted-foreground/35" />
