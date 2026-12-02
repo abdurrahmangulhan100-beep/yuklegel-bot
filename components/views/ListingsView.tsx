@@ -366,13 +366,13 @@ export function ListingsView({
             onClick={() => setSourceFilter(s.key)}
             aria-pressed={sourceFilter === s.key}
             className={cn(
-              "flex min-h-11 flex-col items-center justify-center rounded-xl px-1.5 py-1 transition-all active:scale-[0.98] sm:min-h-12 sm:py-1.5",
+              "flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-1.5 transition-all active:scale-[0.98]",
               sourceFilter === s.key ? s.active : "text-muted-foreground hover:bg-muted"
             )}
           >
-            <span className="text-[13px] font-semibold leading-tight">{s.label}</span>
+            <span className="truncate text-[13px] font-semibold leading-tight">{s.label}</span>
             {typeof s.count === "number" && (
-              <span className={cn("text-[11px] font-medium tabular-nums", sourceFilter === s.key ? "text-white/75" : "text-muted-foreground")}>
+              <span className={cn("rounded-full px-1.5 text-[11px] font-bold tabular-nums", sourceFilter === s.key ? "bg-white/20 text-white" : "bg-muted text-muted-foreground")}>
                 {fmt(s.count)}
               </span>
             )}
@@ -423,7 +423,7 @@ export function ListingsView({
 
       {/* Araç / tip çipleri (yatay kaydırma) */}
       <div className="-mx-4 sm:mx-0">
-        <div className="no-scrollbar flex items-stretch gap-2.5 overflow-x-auto px-4 pb-1.5 sm:flex-wrap sm:px-0">
+        <div className="no-scrollbar flex snap-x items-stretch gap-2 overflow-x-auto scroll-px-4 px-4 pb-1.5 sm:flex-wrap sm:px-0">
           {FILTER_OPTIONS.map((option) => {
             const active = activeFilter === option
             return (
@@ -432,8 +432,8 @@ export function ListingsView({
                 onClick={() => setActiveFilter(option)}
                 aria-pressed={active}
                 className={cn(
-                  "flex h-10 shrink-0 flex-row items-center gap-1.5 rounded-full border pl-2 pr-3.5 text-[12.5px] font-semibold transition-all active:scale-95",
-                  active ? "border-brand bg-brand/10 text-foreground shadow-sm" : "border-border bg-card text-muted-foreground hover:border-input"
+                  "flex h-11 shrink-0 snap-start flex-row items-center gap-1.5 rounded-full border pl-2 pr-3.5 text-[13px] font-semibold transition-all active:scale-95",
+                  active ? "border-brand bg-brand text-white shadow-sm" : "border-border bg-card text-foreground/75 hover:border-input"
                 )}
               >
                 <span className="flex h-6 w-10 items-center justify-center">
@@ -474,7 +474,7 @@ export function ListingsView({
 
       {/* İlan kartları */}
       {loading ? (
-        <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
           {[0, 1, 2].map((i) => (
             <div key={i} className="animate-pulse overflow-hidden rounded-2xl border border-border bg-card p-4">
               <div className="flex items-center gap-3">
@@ -527,7 +527,7 @@ export function ListingsView({
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
+        <div className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
           {renderedItems.map((load) => (
             <LoadCard
               key={load.id}
