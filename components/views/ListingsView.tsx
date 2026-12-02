@@ -380,6 +380,8 @@ export function ListingsView({
         ))}
       </div>
 
+      {/* Masaüstünde güzergâh + araç filtresi kaydırırken üstte sabit kalır (üst başlık 76 px) */}
+      <div className="space-y-3.5 sm:space-y-5 lg:sticky lg:top-[76px] lg:z-20 lg:-mx-8 lg:bg-background/90 lg:px-8 lg:py-2 lg:backdrop-blur-xl">
       {/* Güzergâh: Nereden ⇄ Nereye (mobilde de her zaman görünür) */}
       <div className="rounded-2xl border border-border bg-card p-2.5 shadow-sm dark:shadow-none">
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
@@ -444,6 +446,8 @@ export function ListingsView({
             )
           })}
         </div>
+      </div>
+
       </div>
 
       {!loading && searchQuery.trim().length > 0 && (
