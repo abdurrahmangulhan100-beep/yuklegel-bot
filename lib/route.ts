@@ -354,7 +354,9 @@ const OPEN_POS = /\bacik\s+(?:tir|dorse|tirlar)\b|\bduz\s+(?:kasa|dorse|tir)\b|\
 /** "açık kasa": tırda açık dorse demektir, ama "açık kasa kamyon" bir kamyondur (kamyon/kamyonet/teker geçiyorsa sayılmaz) */
 const OPEN_KASA = /\bacik\s+kasa\b/
 const OPEN_DORSE_RE = /^(?![\s\S]*\b(?:kapali|tenteli|perdeli)\b)(?=[\s\S]*(?:\bacik\s+(?:tir|dorse)\b|\bacik\b\W+(?:\w+\W+){0,2}13[\s.,]?60\b|\b13[\s.,]?60\W+(?:\w+\W+){0,2}acik\b))/
-const DAMPER_POS = /\bda[nm]per\w*|\bkisa\s+dorse\b/
+const DAMPER_POS = /\bda[nm]per\w*|\bkisa\s+(?:dorse|tir)\w*/
+/** "damperli dorse" / "kısa tır" açıkça yazıldıysa 13.60 geçse bile damperlidir */
+const DAMPER_STRONG = /\bda[nm]per\w*\s+(?:dorse|tir)\b|\bkisa\s+(?:dorse|tir)\b/
 const CLOSED_POS = /\b(?:kapali|tenteli|perdeli)\b/
 const CLOSED_WEAK = /\b(?:tir|tirlar|dorse)\b/ // yalnızca "tır" / "dorse" yazıyorsa (başka araç tipi yoksa) kapalı sayılır
 const FRIGO_POS = /\b(?:frigo\w*|termokin\w*|soguk\s+zincir)\b/
@@ -383,7 +385,7 @@ export function classifyVehicle(f: string): VehicleCategory | null {
   let best: VehicleCategory | null = null
   let bestPos = Infinity
   for (const [cat, re] of CATEGORY_RULES) {
-    if (cat === "Damperli" && has1360) continue
+    if (cat === "Damperli" && has1360 && !DAMPER_STRONG.test(f)) continue
     const m = re.exec(f)
     if (m && m.index < bestPos) { best = cat; bestPos = m.index }
   }
@@ -415,7 +417,7 @@ export const isClosedDorse = (f: string) => classifyVehicle(f) === "Kapalı Dors
 const VEHICLE_RULES: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/\bkirkayak\b/, () => "Kırkayak"],
   [/\b(frigo|frigorifik|soguk zincir|termokin)\b/, () => "Frigo"],
-  [/\bkisa\s+dorse\b|\bda[nm]per\s+dorse\b/, () => "Damperli"],
+  [/\bkisa\s+(?:dorse|tir)\b|\bda[nm]per\s+(?:dorse|tir)\b/, () => "Damperli"],
   [/\bda[nm]per(li)?\b/, () => "Damperli Tır"],
   // Kapalı/tenteli/perdeli tır-dorse her zaman "Kapalı Dorse" (açık kapalı yazılsa bile): kategoriler karışmaz
   [/\b(kapali|tenteli|perdeli)\s+(tir|dorse)\b/, () => "Kapalı Dorse"],
