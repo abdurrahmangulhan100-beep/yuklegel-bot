@@ -104,6 +104,8 @@ const matchesVehicle = (load: Load, filter: string) => {
   // Kullanıcı ilanında formdaki araç tipi esas, saha ilanında metin esas (lib/route.ts classifyListing)
   return classifyListing(load.vehicle, `${load.cargo} ${load.message ?? ""}`, load.source === "user") === want
 }
+// Tam kelime başlangıcı: "aksehir" yalnızca Akşehir'i bulur, Başakşehir'i bulmaz
+const wordStart = (name: string, term: string) => !term || (" " + foldLocation(name)).includes(" " + term)
 const GUEST_BLOCKED_TABS = ["Favorilerim", "Seferlerim", "Gelir Gider", "Şirket Profili"]
 
 export default function Page() {
@@ -766,6 +768,7 @@ export default function Page() {
                     setRecentSearches(next)
                     try { localStorage.setItem("nakliye_search_history", JSON.stringify(next)) } catch {}
                     setSearchFocused(false)
+                    (document.activeElement as HTMLElement | null)?.blur?.()
                     setActiveTab("İlanlar")
                   }
                 }}
@@ -780,7 +783,7 @@ export default function Page() {
                   ? CITY_NAMES.filter((name) => foldLocation(name).startsWith(q)).slice(0, 8)
                   : []
                 const districtMatches = province
-                  ? (DISTRICTS_BY_CITY[province] ?? []).filter((name) => foldLocation(name).includes(locationProvince ? q.replace(foldLocation(province), "").trim() : ""))
+                  ? (DISTRICTS_BY_CITY[province] ?? []).filter((name) => wordStart(name, locationProvince ? q.replace(foldLocation(province), "").trim() : ""))
                   : []
                 const chooseLocation = (value: string) => {
                   setQuery(value)
@@ -788,6 +791,7 @@ export default function Page() {
                   queryRef.current = value
                   setLocationProvince("")
                   setSearchFocused(false)
+                  (document.activeElement as HTMLElement | null)?.blur?.()
                   setActiveTab("İlanlar")
                   const next = [value, ...recentSearches.filter((item) => foldLocation(item) !== foldLocation(value))].slice(0, 6)
                   setRecentSearches(next)
@@ -801,7 +805,7 @@ export default function Page() {
                   </>}
                   {province && <>
                     <div className="flex items-center justify-between px-2 py-1.5"><p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{province} ilçeleri</p><button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => chooseLocation(province)} className="text-xs font-semibold text-brand">Tüm {province}</button></div>
-                    {(DISTRICTS_BY_CITY[province] ?? []).filter((name) => !locationProvince || foldLocation(name).includes(foldLocation(query).replace(foldLocation(province), "").trim())).map((name) => <button key={`${province}-${name}`} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => chooseLocation(`${province} ${name}`)} className="flex min-h-10 w-full items-center gap-2 rounded-xl px-3 text-left text-sm hover:bg-muted"><MapPin className="size-3.5 text-brand"/><span>{name}</span><span className="ml-auto text-[11px] text-muted-foreground">{province}</span></button>)}
+                    {(DISTRICTS_BY_CITY[province] ?? []).filter((name) => !locationProvince || wordStart(name, foldLocation(query).replace(foldLocation(province), "").trim())).map((name) => <button key={`${province}-${name}`} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => chooseLocation(`${province} ${name}`)} className="flex min-h-10 w-full items-center gap-2 rounded-xl px-3 text-left text-sm hover:bg-muted"><MapPin className="size-3.5 text-brand"/><span>{name}</span><span className="ml-auto text-[11px] text-muted-foreground">{province}</span></button>)}
                   </>}
                 </div>
               })()}
@@ -820,6 +824,7 @@ export default function Page() {
                       setDebouncedQuery(item)
                       queryRef.current = item
                       setSearchFocused(false)
+                      (document.activeElement as HTMLElement | null)?.blur?.()
                       setActiveTab("İlanlar")
                     }} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-sm hover:bg-muted">
                       <Search className="size-3.5 shrink-0 text-muted-foreground" />
