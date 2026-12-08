@@ -2,6 +2,9 @@
  * Turkish-aware search helpers for PostgREST ilike filters.
  * Generates bounded spelling variants for Turkish letters and ASCII keyboards.
  */
+import { CITY_NAMES } from "@/lib/route"
+import { DISTRICTS_BY_CITY } from "@/lib/districts"
+
 const TURKISH_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ["i", "ı"],
   ["s", "ş"],
@@ -76,4 +79,21 @@ export function foldSearch(value: string): string {
 /** Katlanmış, tekrarsız arama kelimeleri (en fazla 6) */
 export function searchTokens(value: string, max = 6): string[] {
   return Array.from(new Set(foldSearch(value).split(" ").filter(Boolean))).slice(0, max)
+}
+
+/**
+ * "konya ılgın" gibi il + ilçe birlikte yazıldığında il kelimesi zorunlu sayılmaz:
+ * ilanların çoğu yalnızca ilçeyi yazar ("Ilgın"). İlçe zaten ili belirtir.
+ */
+let provinceDistrictFold: Map<string, Set<string>> | null = null
+export function dropImpliedProvince(tokens: string[]): string[] {
+  if (tokens.length < 2) return tokens
+  if (!provinceDistrictFold) {
+    provinceDistrictFold = new Map()
+    for (const c of CITY_NAMES) provinceDistrictFold.set(foldSearch(c), new Set((DISTRICTS_BY_CITY[c] ?? []).map((d) => foldSearch(d))))
+  }
+  return tokens.filter((t) => {
+    const ds = provinceDistrictFold!.get(t)
+    return !(ds && tokens.some((o) => o !== t && ds.has(o)))
+  })
 }
