@@ -134,7 +134,7 @@ const toCleanDisplay = (text: string) =>
     .filter((l) => l && /[\p{L}\p{N}]/u.test(l) && !isAdLine(l))
     .join("\n")
 
-const PREVIEW_PX = 138 // ~5 satır: bundan uzun ilanlar solarak kesilir, "Tamamını gör" çıkar
+const PREVIEW_PX = 92 // ~3 satır: bundan uzun ilanlar solarak kesilir, "Tamamını gör" çıkar
 const FADE = "linear-gradient(to bottom, #000 62%, transparent 100%)"
 
 // Yüklenme saati (sabit Türkiye saati: sunucu/cihaz farkı olmasın)
@@ -407,6 +407,10 @@ export const LoadCard = memo(function LoadCard({ load, searchQuery = "", isFavor
   const ageMin = load.createdAt ? (Date.now() - Date.parse(load.createdAt)) / 60000 : NaN
   const fresh = Number.isFinite(ageMin) && ageMin >= 0 ? (ageMin < 15 ? "hot" : ageMin < 60 ? "warm" : "") : ""
   const clockTime = clockOf(load.createdAt)
+  // "Parça yük" (yedek parça değil) ve komple yük rozetleri
+  const foldedCargo = cargoText.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i")
+  const isPartial = /\b(?<!yedek )parca\b/.test(foldedCargo)
+  const isFull = /\bkomple\b/.test(foldedCargo)
   const hasTags = Boolean(load.urgent || hasVehicle || load.trailer || load.tonnage || load.timing || (load.repeatCount ?? 0) > 1)
 
   const openMenu = () => {
@@ -448,9 +452,9 @@ export const LoadCard = memo(function LoadCard({ load, searchQuery = "", isFavor
       }}
       style={{ contentVisibility: "auto", containIntrinsicSize: "auto 280px" }}
       className={cn(
-        "relative flex h-full cursor-pointer flex-col overflow-hidden rounded-3xl border bg-card transition-shadow",
+        "relative flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-l-4 bg-card transition-shadow",
         "shadow-sm hover:shadow-md dark:shadow-none",
-        load.urgent ? "border-brand/40" : "border-border"
+        load.urgent ? "border-brand/40 border-l-brand" : fresh === "hot" ? "border-border border-l-emerald-500" : fresh === "warm" ? "border-border border-l-amber-400" : "border-border border-l-border"
       )}
     >
       {load.urgent && <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#e5522f] to-[#f4a259]" />}
@@ -480,17 +484,22 @@ export const LoadCard = memo(function LoadCard({ load, searchQuery = "", isFavor
         </div>
 
         {/* Güzergâh: Çıkış — tır — Varış, km tırın altında */}
+        <div className="grid gap-2.5 sm:grid-cols-2 sm:items-start sm:gap-4">
+        <div className="min-w-0 space-y-2.5">
         <RouteRow load={load} route={route} places={places} query={cleanQuery} onCitySearch={onCitySearch} />
 
         {/* Hızlı bilgi: yalnızca ilandan bulunabilen ton / zaman / ücret */}
-        {(load.tonnage || load.timing || hasPrice) && (
+        {(load.tonnage || load.timing || hasPrice || isPartial || isFull) && (
           <div className="flex flex-wrap gap-1.5">
+            {isPartial && <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-1 text-[12px] font-extrabold text-amber-700 dark:text-amber-400">📦 Parça yük</span>}
+            {isFull && <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2.5 py-1 text-[12px] font-extrabold text-sky-700 dark:text-sky-400">🚛 Komple</span>}
             {load.tonnage && <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-[12px] font-bold text-foreground"><Weight aria-hidden className="size-3.5 text-brand" />{load.tonnage}</span>}
             {load.timing && <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-[12px] font-bold text-foreground"><Clock aria-hidden className="size-3.5 text-brand" />{load.timing}</span>}
             {hasPrice && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[12px] font-extrabold text-emerald-700 dark:text-emerald-400"><Wallet aria-hidden className="size-3.5" />{load.price}</span>}
           </div>
         )}
 
+        </div>
         {/* İlan metni: botdan geldiği gibi, sembolsüz; uzunsa solar ve tamamı detayda */}
         <div className="flex-1">
           <div
@@ -504,10 +513,11 @@ export const LoadCard = memo(function LoadCard({ load, searchQuery = "", isFavor
             <button
               type="button"
               onClick={() => setDetailOpen(true)}
-              className="mt-1 inline-flex items-center gap-1 px-0.5 py-1 text-[13px] font-bold text-brand active:opacity-60"
+              className="mt-1.5 flex w-full items-center gap-2 rounded-lg border border-dashed border-brand/40 bg-brand/5 px-2.5 py-1.5 text-left text-[12px] font-bold text-brand active:opacity-60"
             >
-              Tamamını gör
-              <ChevronDown className="size-4 -rotate-90" />
+              <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-brand" />
+              <span className="min-w-0 flex-1 truncate">İlanın devamı var</span>
+              <span className="inline-flex shrink-0 items-center">Tamamını gör<ChevronDown className="size-4 -rotate-90" /></span>
             </button>
           )}
           {showMessage && (
@@ -517,19 +527,21 @@ export const LoadCard = memo(function LoadCard({ load, searchQuery = "", isFavor
           )}
         </div>
 
+        </div>
+
         {/* İletişim */}
         {hasPhone ? (
           <div className="grid grid-cols-2 gap-2.5">
             <button
               onClick={handleCall}
-              className="flex h-12 items-center justify-center gap-2 rounded-xl bg-brand text-[15px] font-bold text-white shadow-sm active:scale-[0.98] active:opacity-90"
+              className="flex h-11 items-center justify-center gap-2 rounded-xl bg-brand text-[15px] font-bold text-white shadow-sm active:scale-[0.98] active:opacity-90"
             >
               <Phone className="size-[17px]" />
               Ara
             </button>
             <button
               onClick={handleWhatsApp}
-              className="flex h-12 items-center justify-center gap-2 rounded-xl border border-emerald-600/30 bg-emerald-600/10 text-[15px] font-bold text-emerald-700 active:scale-[0.98] active:bg-emerald-600/20 dark:text-emerald-400"
+              className="flex h-11 items-center justify-center gap-2 rounded-xl border border-emerald-600/30 bg-emerald-600/10 text-[15px] font-bold text-emerald-700 active:scale-[0.98] active:bg-emerald-600/20 dark:text-emerald-400"
             >
               <MessageCircle className="size-[17px]" />
               WhatsApp
