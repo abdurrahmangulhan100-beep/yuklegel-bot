@@ -4,10 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { Load, LoadCard } from "@/components/LoadCard"
 import { estimateKm, approxKm } from "@/lib/distance"
 import { VehicleIcon, type VehicleKind } from "@/components/VehicleIcon"
-import { PackageSearch, Plus, X, MapPin, Crown, ArrowUpDown, Search, ArrowUp, ChevronRight, Check, TrendingUp } from "lucide-react"
+import { PackageSearch, Plus, X, MapPin, Crown, ArrowUpDown, Search, ArrowUp, ChevronRight, Check } from "lucide-react"
 import { Sheet } from "@/components/Sheet"
 import { extractPhone, normalizeStoredPhone } from "@/lib/phone"
-import { foldSearch, searchTokens } from "@/lib/search"
+import { foldSearch, searchTokens, dropImpliedProvince } from "@/lib/search"
 import { usePremium } from "@/components/PremiumProvider"
 import { FREE_DELAY_MINUTES, openPremium } from "@/lib/premium"
 import { cn } from "@/lib/utils"
@@ -46,8 +46,8 @@ type ListingsViewProps = {
   onRouteChange?: (from: string, to: string) => void
 }
 
-const FILTER_ICON: Record<string, VehicleKind> = { "Tümü": "tumu", Acil: "acil", "Kapalı Dorse": "tir", Kamyon: "kamyon", Kamyonet: "kamyon", Frigo: "frigo", "Kırkayak": "kirkayak", "13.60 Açık Dorse": "acikdorse", Damperli: "damperli" }
-const FILTER_OPTIONS = ["Tümü", "Acil", "Kapalı Dorse", "Kamyon", "Kamyonet", "Frigo", "Kırkayak", "13.60 Açık Dorse", "Damperli"]
+const FILTER_ICON: Record<string, VehicleKind> = { "Tümü": "tumu", "Kapalı Dorse": "tir", Kamyon: "kamyon", Kamyonet: "kamyon", Frigo: "frigo", "Kırkayak": "kirkayak", "13.60 Açık Dorse": "acikdorse", Damperli: "damperli" }
+const FILTER_OPTIONS = ["Tümü", "Kapalı Dorse", "Kamyon", "Kamyonet", "Frigo", "Kırkayak", "13.60 Açık Dorse", "Damperli"]
 
 const byTr = (a: string, b: string) => a.localeCompare(b, "tr-TR")
 
@@ -186,21 +186,24 @@ export function ListingsView({
   const setFrom = (f: string) => setRoute(f, to)
   const setTo = (t: string) => setRoute(from, t)
 
-  // Son seçilen güzergâh bu cihazda hatırlansın (açılışta bir kez uygulanır)
-  const PREF_KEY = "listing_filters_v3"
-  const prefsLoaded = useRef(false)
+  // Filtreler kendiliğinden temizlenir: sekmeden çıkınca ve yeni bir arama yapılınca sıfırlanır
+  const resetRef = useRef({ setActiveFilter, setSourceFilter, onRouteChange })
+  resetRef.current = { setActiveFilter, setSourceFilter, onRouteChange }
   useEffect(() => {
-    try {
-      const p = JSON.parse(localStorage.getItem(PREF_KEY) || "null")
-      if (p && (p.from || p.to)) onRouteChange?.(p.from || "", p.to || "")
-    } catch {}
-    prefsLoaded.current = true
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    try { localStorage.removeItem("listing_filters_v3") } catch {}
+    return () => {
+      const r = resetRef.current
+      r.setActiveFilter("Tümü"); r.setSourceFilter("all"); r.onRouteChange?.("", "")
+    }
   }, [])
+  const lastQueryRef = useRef(searchQuery)
   useEffect(() => {
-    if (!prefsLoaded.current) return
-    try { localStorage.setItem(PREF_KEY, JSON.stringify({ from, to })) } catch {}
-  }, [from, to])
+    if (lastQueryRef.current === searchQuery) return
+    lastQueryRef.current = searchQuery
+    if (!searchQuery.trim()) return
+    const r = resetRef.current
+    r.setActiveFilter("Tümü"); r.setSourceFilter("all"); r.onRouteChange?.("", "")
+  }, [searchQuery])
 
   const matchFrom = (l: Load, c: string) => (l.fromCity ? l.fromCity === c : (l.cities ?? []).includes(c))
   const matchTo = (l: Load, c: string) => (l.toCity ? l.toCity === c || (l.destinations ?? []).includes(c) : (l.cities ?? []).includes(c))
@@ -228,7 +231,7 @@ export function ListingsView({
 
   const [sort, setSort] = useState<"new" | "near" | "far">("new")
   const visibleLoads = useMemo(() => {
-    const tokens = searchTokens(searchQuery)
+    const tokens = dropImpliedProvince(searchTokens(searchQuery))
     const wordRes = tokens.map((t) => new RegExp("(^|[^a-z0-9])" + t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
     const matchSearch = (l: Load) => {
       if (!wordRes.length) return true
@@ -268,19 +271,6 @@ export function ListingsView({
     io.observe(el)
     return () => io.disconnect()
   }, [hasHiddenLocal, shown])
-
-  // Hızlı güzergâhlar: yüklü ilanlarda en çok geçen çiftler (ek sorgu yok, tek dokunuşla uygulanır)
-  const popularRoutes = useMemo(() => {
-    const m = new Map<string, { f: string; t: string; n: number }>()
-    for (const l of loads) {
-      if (!l.fromCity || !l.toCity || l.fromCity === l.toCity) continue
-      const k = l.fromCity + "|" + l.toCity
-      const e = m.get(k)
-      if (e) e.n++
-      else m.set(k, { f: l.fromCity, t: l.toCity, n: 1 })
-    }
-    return [...m.values()].sort((a, b) => b.n - a.n).slice(0, 6)
-  }, [loads])
 
   const favoriteSet = useMemo(() => new Set(favoriteIds), [favoriteIds])
 
@@ -398,20 +388,6 @@ export function ListingsView({
         </button>
       </div>
 
-      {/* Hızlı güzergâhlar */}
-      {!from && !to && popularRoutes.length > 0 && (
-        <div className="-mx-4 sm:mx-0">
-          <div className="no-scrollbar flex snap-x items-center gap-2 overflow-x-auto px-4 pb-0.5 sm:px-0">
-            <span className="flex shrink-0 items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground"><TrendingUp className="size-3.5" />Yoğun</span>
-            {popularRoutes.map((r) => (
-              <button key={r.f + r.t} type="button" onClick={() => setRoute(r.f, r.t)} className="h-9 shrink-0 snap-start whitespace-nowrap rounded-full border border-border bg-card px-3 text-xs font-semibold text-foreground/80 active:scale-95">
-                {r.f} → {r.t} <span className="ml-0.5 font-bold text-brand">{r.n}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* Araç / tip çipleri (yatay kaydırma) */}
       <div className="-mx-4 sm:mx-0">
         <div className="no-scrollbar flex snap-x items-stretch gap-2 overflow-x-auto scroll-px-4 px-4 pb-1.5 sm:flex-wrap sm:px-0">
@@ -470,7 +446,7 @@ export function ListingsView({
 
       {/* İlan kartları */}
       {loading ? (
-        <div className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
+        <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2 lg:gap-4">
           {[0, 1, 2].map((i) => (
             <div key={i} className="animate-pulse overflow-hidden rounded-2xl border border-border bg-card p-4">
               <div className="flex items-center gap-3">
@@ -523,7 +499,7 @@ export function ListingsView({
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
+        <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2 lg:gap-4">
           {renderedItems.map((load) => (
             <LoadCard
               key={load.id}
