@@ -4,11 +4,14 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { Load, LoadCard } from "@/components/LoadCard"
 import { estimateKm, approxKm } from "@/lib/distance"
 import { VehicleIcon, type VehicleKind } from "@/components/VehicleIcon"
-import { PackageSearch, Plus, X, MapPin, Crown, ArrowLeftRight, Search, ArrowUp } from "lucide-react"
+import { PackageSearch, Plus, X, MapPin, Crown, ArrowUpDown, Search, ArrowUp, ChevronRight, Check, TrendingUp } from "lucide-react"
+import { Sheet } from "@/components/Sheet"
+import { extractPhone, normalizeStoredPhone } from "@/lib/phone"
+import { foldSearch, searchTokens } from "@/lib/search"
 import { usePremium } from "@/components/PremiumProvider"
 import { FREE_DELAY_MINUTES, openPremium } from "@/lib/premium"
 import { cn } from "@/lib/utils"
-import { CITY_NAMES, analyzeListing } from "@/lib/route"
+import { CITY_NAMES, analyzeListing, fold } from "@/lib/route"
 import { supabase } from "@/lib/supabase"
 import { SourceInfoButton } from "@/components/SourceInfo"
 
@@ -46,9 +49,6 @@ type ListingsViewProps = {
 const FILTER_ICON: Record<string, VehicleKind> = { "Tümü": "tumu", Acil: "acil", "Kapalı Dorse": "tir", Kamyon: "kamyon", Kamyonet: "kamyon", Frigo: "frigo", "Kırkayak": "kirkayak", "13.60 Açık Dorse": "acikdorse", Damperli: "damperli" }
 const FILTER_OPTIONS = ["Tümü", "Acil", "Kapalı Dorse", "Kamyon", "Kamyonet", "Frigo", "Kırkayak", "13.60 Açık Dorse", "Damperli"]
 
-const selectClass =
-  "h-10 min-w-0 flex-1 rounded-xl border border-border bg-card px-3 text-[13px] font-semibold text-foreground/80 outline-none transition-colors focus:border-primary sm:flex-none sm:min-w-[170px]"
-
 const byTr = (a: string, b: string) => a.localeCompare(b, "tr-TR")
 
 // ---- Güzergâh sayıları: seçilen şehir için TÜM ilanlarda "nereye/nereden kaç ilan var" ----
@@ -69,7 +69,7 @@ async function loadStat(city: string, mode: "dest" | "orig", premium: boolean): 
   try {
     const or = (fields: string[]) => fields.flatMap((f) => cityVariants(city).map((v) => `${f}.ilike.%${v}%`)).join(",")
     const cutoff = new Date(Date.now() - 14 * 86400000).toISOString()
-    let bq = supabase.from("bot_listings").select("from_city,to_city,cargo_detail").gte("created_at", cutoff).or(or(["from_city", "to_city", "cargo_detail"]))
+    let bq = supabase.from("bot_listings").select("from_city,to_city,cargo_detail,phone").gte("created_at", cutoff).or(or(["from_city", "to_city", "cargo_detail"]))
     if (!premium) bq = bq.lte("created_at", new Date(Date.now() - FREE_DELAY_MINUTES * 60000).toISOString())
     const uq = supabase.from("listings").select("from_city,to_city,cargo_detail,message").or(or(["from_city", "to_city", "cargo_detail", "message"]))
     const [b, u] = await Promise.all([
@@ -83,7 +83,16 @@ async function loadStat(city: string, mode: "dest" | "orig", premium: boolean): 
     ]
     const map = new Map<string, number>()
     let total = 0
+    const seenBot = new Set<string>()
     for (const { r, user } of rows) {
+      // Liste ile AYNI kurallar: telefonsuz saha ilanı listeye girmez, aynı ilan tekrar paylaşıldıysa tek sayılır
+      let dupKey = ""
+      if (!user) {
+        const ph = extractPhone(r.cargo_detail) || normalizeStoredPhone(r.phone)
+        if (!ph) continue
+        dupKey = ph.replace(/\D/g, "") + "|" + (r.from_city ?? "") + ">" + (r.to_city ?? "") + "|" + fold(r.cargo_detail ?? "").replace(/[^a-z0-9]/g, "").slice(0, 120)
+        if (seenBot.has(dupKey)) continue
+      }
       const a: any = analyzeListing({ from: r.from_city, to: r.to_city, cargo: r.cargo_detail, message: user ? r.message : undefined, trustFields: user })
       const fromCity: string | undefined = a.from?.city
       const toCity: string | undefined = a.to?.city
@@ -93,6 +102,7 @@ async function loadStat(city: string, mode: "dest" | "orig", premium: boolean): 
       const targets = Array.from(new Set([toCity, ...dests, ...(toCity ? [] : cities)].filter(Boolean) as string[]))
       const ok = mode === "dest" ? origins.includes(city) : targets.includes(city)
       if (!ok) continue
+      if (dupKey) seenBot.add(dupKey)
       total++
       for (const c of mode === "dest" ? targets : origins) {
         if (c === city) continue
@@ -195,9 +205,6 @@ export function ListingsView({
   const matchFrom = (l: Load, c: string) => (l.fromCity ? l.fromCity === c : (l.cities ?? []).includes(c))
   const matchTo = (l: Load, c: string) => (l.toCity ? l.toCity === c || (l.destinations ?? []).includes(c) : (l.cities ?? []).includes(c))
 
-  // Şehir listesi tüm iller (sunucu tüm ilanlarda arar); sayfadaki 60 ilana bağlı değildir
-  const cityList = useMemo(() => [...CITY_NAMES].sort(byTr), [])
-
   // Seçilen şehre göre diğer listedeki şehirlerin ilan sayıları (tüm ilanlar)
   const [destStat, setDestStat] = useState<CityStat | null>(null) // from seçiliyken: varışlar
   const [origStat, setOrigStat] = useState<CityStat | null>(null) // to seçiliyken: çıkışlar
@@ -216,54 +223,20 @@ export function ListingsView({
     return () => { dead = true }
   }, [to, isPremium])
 
-  // Sayısı olan şehirler önce ve sayısıyla, kalanlar "İlanı olmayanlar" grubunda
-  const renderCityOptions = (stat: CityStat | null, anchor: string, selected: string) => {
-    if (!stat || stat.failed) return cityList.map((c) => <option key={c} value={c}>{c}</option>)
-    const keep = (c: string) => c !== anchor || c === selected
-    const withCount = cityList.filter((c) => keep(c) && (stat.map.get(c) ?? 0) > 0).sort((a, b) => (stat.map.get(b) ?? 0) - (stat.map.get(a) ?? 0) || byTr(a, b))
-    const rest = cityList.filter((c) => keep(c) && !withCount.includes(c))
-    return (
-      <>
-        {withCount.length > 0 && (
-          <optgroup label="İlanı olanlar">
-            {withCount.map((c) => <option key={c} value={c}>{c} ({stat.map.get(c)})</option>)}
-          </optgroup>
-        )}
-        <optgroup label="İlanı olmayanlar">
-          {rest.map((c) => <option key={c} value={c}>{c}</option>)}
-        </optgroup>
-      </>
-    )
-  }
-
-  // Seçime göre tek satırlık durum: ilan var mı yok mu
-  const routeHint = (() => {
-    if (from && to) {
-      if (!destStat) return { text: "Güzergâh kontrol ediliyor…", tone: "muted" as const }
-      if (destStat.failed) return null
-      const n = destStat.map.get(to) ?? 0
-      return n > 0 ? { text: `${from} → ${to}: ${n} ilan var`, tone: "ok" as const } : { text: `${from} → ${to} güzergâhında şu an ilan yok`, tone: "none" as const }
-    }
-    if (from) {
-      if (!destStat) return { text: "Varış şehirleri kontrol ediliyor…", tone: "muted" as const }
-      if (destStat.failed) return null
-      return destStat.total > 0
-        ? { text: `${from} çıkışlı ${destStat.total} ilan · ${destStat.map.size} farklı varış`, tone: "ok" as const }
-        : { text: `${from} çıkışlı ilan bulunamadı`, tone: "none" as const }
-    }
-    if (to) {
-      if (!origStat) return { text: "Çıkış şehirleri kontrol ediliyor…", tone: "muted" as const }
-      if (origStat.failed) return null
-      return origStat.total > 0
-        ? { text: `${to} varışlı ${origStat.total} ilan · ${origStat.map.size} farklı çıkış`, tone: "ok" as const }
-        : { text: `${to} varışlı ilan bulunamadı`, tone: "none" as const }
-    }
-    return null
-  })()
+  // Şehir seçici (alttan açılan pencere): hangi kutu açık?
+  const [picker, setPicker] = useState<null | "from" | "to">(null)
 
   const [sort, setSort] = useState<"new" | "near" | "far">("new")
   const visibleLoads = useMemo(() => {
+    const tokens = searchTokens(searchQuery)
+    const wordRes = tokens.map((t) => new RegExp("(^|[^a-z0-9])" + t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")))
+    const matchSearch = (l: Load) => {
+      if (!wordRes.length) return true
+      const hay = foldSearch([l.from, l.to, l.cargo, l.message, l.company, l.vehicle, l.phone, l.fromCity, l.toCity, l.fromDistrict, l.toDistrict, ...(l.cities ?? []), ...(l.extraCities ?? []), ...(l.destinations ?? [])].filter(Boolean).join(" "))
+      return wordRes.every((re) => re.test(hay))
+    }
     const list = loads.filter((l) => {
+      if (!matchSearch(l)) return false
       if (from && !matchFrom(l, from)) return false
       if (to && !matchTo(l, to)) return false
       if (from && to && from !== to && l.fromCity && l.toCity && !(l.fromCity === from && matchTo(l, to))) return false
@@ -273,7 +246,7 @@ export function ListingsView({
     // Mesafe sırası: km'si bilinmeyen ilanlar (şehir çifti yok) sona gider
     const km = (l: Load) => estimateKm(l.fromCity, l.toCity) ?? approxKm(l.fromCity, l.toCity) ?? Infinity
     return [...list].sort((a, b) => (sort === "near" ? km(a) - km(b) : (km(b) === Infinity ? -1 : km(b)) - (km(a) === Infinity ? -1 : km(a))))
-  }, [loads, from, to, sort])
+  }, [loads, from, to, sort, searchQuery])
 
   // Uzun listeyi tek seferde çizmek mobilde kasmaya yol açar: ekran kaydıkça parça parça ekle
   const CHUNK = 20
@@ -295,6 +268,19 @@ export function ListingsView({
     io.observe(el)
     return () => io.disconnect()
   }, [hasHiddenLocal, shown])
+
+  // Hızlı güzergâhlar: yüklü ilanlarda en çok geçen çiftler (ek sorgu yok, tek dokunuşla uygulanır)
+  const popularRoutes = useMemo(() => {
+    const m = new Map<string, { f: string; t: string; n: number }>()
+    for (const l of loads) {
+      if (!l.fromCity || !l.toCity || l.fromCity === l.toCity) continue
+      const k = l.fromCity + "|" + l.toCity
+      const e = m.get(k)
+      if (e) e.n++
+      else m.set(k, { f: l.fromCity, t: l.toCity, n: 1 })
+    }
+    return [...m.values()].sort((a, b) => b.n - a.n).slice(0, 6)
+  }, [loads])
 
   const favoriteSet = useMemo(() => new Set(favoriteIds), [favoriteIds])
 
@@ -382,46 +368,49 @@ export function ListingsView({
 
       {/* Masaüstünde güzergâh + araç filtresi kaydırırken üstte sabit kalır (üst başlık 76 px) */}
       <div className="space-y-3.5 sm:space-y-5 lg:sticky lg:top-[76px] lg:z-20 lg:-mx-8 lg:bg-background/90 lg:px-8 lg:py-2 lg:backdrop-blur-xl">
-      {/* Güzergâh: Nereden ⇄ Nereye (mobilde de her zaman görünür) */}
-      <div className="rounded-2xl border border-border bg-card p-2.5 shadow-sm dark:shadow-none">
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-          <div className="relative min-w-0">
-            <MapPin aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-emerald-500" />
-            <select aria-label="Nereden" value={from} onChange={(e) => setFrom(e.target.value)} className={cn(selectClass, "h-11 w-full rounded-xl border-0 bg-muted/55 pl-9 text-[13px] font-semibold focus-visible:ring-2 focus-visible:ring-brand/30")}>
-              <option value="">Nereden</option>
-              {renderCityOptions(to ? origStat : null, to, from)}
-            </select>
-          </div>
-          <button
-            type="button"
-            onClick={swapRoute}
-            aria-label="Çıkış ve varışı değiştir"
-            className="grid size-10 place-items-center rounded-full border border-border bg-card text-muted-foreground active:scale-90"
-          >
-            <ArrowLeftRight className="size-4" />
-          </button>
-          <div className="relative min-w-0">
-            <MapPin aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-brand" />
-            <select aria-label="Nereye" value={to} onChange={(e) => setTo(e.target.value)} className={cn(selectClass, "h-11 w-full rounded-xl border-0 bg-muted/55 pl-9 text-[13px] font-semibold focus-visible:ring-2 focus-visible:ring-brand/30")}>
-              <option value="">Nereye</option>
-              {renderCityOptions(from ? destStat : null, from, to)}
-            </select>
+      {/* Güzergâh: iki büyük dokunma alanı, şehir seçimi alttan açılan pencerede */}
+      <div className="relative rounded-2xl border border-border bg-card p-1.5 shadow-sm dark:shadow-none">
+        <button type="button" onClick={() => setPicker("from")} className="flex h-14 w-full items-center gap-3 rounded-xl px-3 pr-16 text-left active:bg-muted/60">
+          <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-emerald-500/15"><MapPin className="size-4 text-emerald-600" /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Nereden</span>
+            <span className={cn("block truncate text-[15px] leading-tight", from ? "font-extrabold text-foreground" : "font-medium text-muted-foreground")}>{from || "Tüm Türkiye"}</span>
+          </span>
+          <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground/60" />
+        </button>
+        <div aria-hidden className="mx-3 ml-[3.25rem] h-px bg-border" />
+        <button type="button" onClick={() => setPicker("to")} className="flex h-14 w-full items-center gap-3 rounded-xl px-3 pr-16 text-left active:bg-muted/60">
+          <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-brand/15"><MapPin className="size-4 text-brand" /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Nereye</span>
+            <span className={cn("block truncate text-[15px] leading-tight", to ? "font-extrabold text-foreground" : "font-medium text-muted-foreground")}>{to || "Tüm Türkiye"}</span>
+          </span>
+          <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground/60" />
+        </button>
+        <button
+          type="button"
+          onClick={swapRoute}
+          disabled={!from && !to}
+          aria-label="Çıkış ve varışı değiştir"
+          className="absolute right-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full border border-border bg-card text-foreground/70 shadow-sm active:scale-90 disabled:opacity-40"
+        >
+          <ArrowUpDown className="size-4" />
+        </button>
+      </div>
+
+      {/* Hızlı güzergâhlar */}
+      {!from && !to && popularRoutes.length > 0 && (
+        <div className="-mx-4 sm:mx-0">
+          <div className="no-scrollbar flex snap-x items-center gap-2 overflow-x-auto px-4 pb-0.5 sm:px-0">
+            <span className="flex shrink-0 items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground"><TrendingUp className="size-3.5" />Yoğun</span>
+            {popularRoutes.map((r) => (
+              <button key={r.f + r.t} type="button" onClick={() => setRoute(r.f, r.t)} className="h-9 shrink-0 snap-start whitespace-nowrap rounded-full border border-border bg-card px-3 text-xs font-semibold text-foreground/80 active:scale-95">
+                {r.f} → {r.t} <span className="ml-0.5 font-bold text-brand">{r.n}</span>
+              </button>
+            ))}
           </div>
         </div>
-        {routeHint && (
-          <p
-            role="status"
-            className={cn(
-              "mt-2 px-1 text-xs font-semibold",
-              routeHint.tone === "ok" && "text-emerald-600",
-              routeHint.tone === "none" && "text-amber-600",
-              routeHint.tone === "muted" && "text-muted-foreground"
-            )}
-          >
-            {routeHint.text}
-          </p>
-        )}
-      </div>
+      )}
 
       {/* Araç / tip çipleri (yatay kaydırma) */}
       <div className="-mx-4 sm:mx-0">
@@ -458,21 +447,24 @@ export function ListingsView({
       )}
 
       {!loading && (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-border/70 bg-card/70 px-3 py-2 text-xs font-medium text-muted-foreground">
-          <span><span className="font-bold text-foreground">{visibleLoads.length}</span> ilan gösteriliyor</span>
-          <label className="ml-auto inline-flex items-center gap-1.5">
-            <span className="sr-only">Sırala</span>
-            <select value={sort} onChange={(e) => setSort(e.target.value as "new" | "near" | "far")} className="h-8 rounded-full border border-border bg-card px-2.5 text-xs font-semibold text-foreground">
-              <option value="new">En yeni</option>
-              <option value="near">Mesafe: yakın → uzak</option>
-              <option value="far">Mesafe: uzak → yakın</option>
-            </select>
-          </label>
+        <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+          <span className="min-w-0 flex-1 truncate">
+            <span className="text-sm font-extrabold text-foreground">{visibleLoads.length}{hasMore ? "+" : ""}</span> ilan
+            {(from || to) && <span className="font-semibold text-foreground/70"> · {from || "Tümü"} → {to || "Tümü"}</span>}
+          </span>
           {(hasExtraFilters || activeFilter !== "Tümü" || sourceFilter !== "all") && (
-            <button type="button" onClick={clearAll} className="inline-flex min-h-8 items-center gap-1 rounded-full bg-muted/60 dark:bg-brand/15 px-2.5 font-semibold text-brand active:scale-95">
-              <X className="size-3" /> Filtre açık · Temizle
+            <button type="button" onClick={clearAll} className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-brand/10 px-3 font-bold text-brand active:scale-95">
+              <X className="size-3.5" /> Temizle
             </button>
           )}
+          <label className="inline-flex shrink-0 items-center">
+            <span className="sr-only">Sırala</span>
+            <select value={sort} onChange={(e) => setSort(e.target.value as "new" | "near" | "far")} className="h-9 rounded-full border border-border bg-card px-3 text-xs font-semibold text-foreground">
+              <option value="new">En yeni</option>
+              <option value="near">Yakın → uzak</option>
+              <option value="far">Uzak → yakın</option>
+            </select>
+          </label>
         </div>
       )}
 
@@ -559,6 +551,25 @@ export function ListingsView({
         </div>
       )}
 
+      <CityPicker
+        open={picker === "from"}
+        title="Nereden"
+        value={from}
+        anchor={to}
+        stat={to ? origStat : null}
+        onClose={() => setPicker(null)}
+        onPick={(c) => { setFrom(c); setPicker(null) }}
+      />
+      <CityPicker
+        open={picker === "to"}
+        title="Nereye"
+        value={to}
+        anchor={from}
+        stat={from ? destStat : null}
+        onClose={() => setPicker(null)}
+        onPick={(c) => { setTo(c); setPicker(null) }}
+      />
+
       {showBackToTop && (
         <button
           type="button"
@@ -571,5 +582,85 @@ export function ListingsView({
         </button>
       )}
     </div>
+  )
+}
+
+
+/** Şehir seçici: arama kutusu + ilan sayılı liste. Seçilince klavye kapanır, pencere kapanır. */
+function CityPicker({ open, title, value, anchor, stat, onClose, onPick }: {
+  open: boolean
+  title: string
+  value: string
+  anchor: string
+  stat: CityStat | null
+  onClose: () => void
+  onPick: (city: string) => void
+}) {
+  const [q, setQ] = useState("")
+  const inputRef = useRef<HTMLInputElement | null>(null)
+  useEffect(() => { if (open) setQ("") }, [open])
+
+  const all = useMemo(() => [...CITY_NAMES].sort(byTr), [])
+  const term = foldSearch(q)
+  // Tam kelime başlangıcı: "aksehir" yalnızca Akşehir'i bulur, Başakşehir'i değil
+  const match = (c: string) => !term || (" " + foldSearch(c)).includes(" " + term)
+  const known = stat && !stat.failed ? stat : null
+  const keep = (c: string) => match(c) && (c !== anchor || c === value)
+  const withCount = known ? all.filter((c) => keep(c) && (known.map.get(c) ?? 0) > 0).sort((a, b) => (known.map.get(b) ?? 0) - (known.map.get(a) ?? 0) || byTr(a, b)) : []
+  const rest = all.filter((c) => keep(c) && !withCount.includes(c))
+
+  const pick = (c: string) => {
+    inputRef.current?.blur()
+    ;(document.activeElement as HTMLElement | null)?.blur?.()
+    onPick(c)
+  }
+
+  const row = (c: string, n?: number) => (
+    <button key={c} type="button" onClick={() => pick(c)} className={cn("flex h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] active:bg-muted", c === value ? "bg-brand/10 font-extrabold text-brand" : "font-semibold text-foreground")}>
+      <span className="min-w-0 flex-1 truncate">{c}</span>
+      {typeof n === "number" && <span className="shrink-0 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-bold tabular-nums text-emerald-600">{n} ilan</span>}
+      {c === value && <Check className="size-4 shrink-0" />}
+    </button>
+  )
+
+  return (
+    <Sheet open={open} onClose={onClose} title={title}>
+      <div className="flex min-h-0 flex-col">
+        <div className="relative px-4 pb-2 pt-1">
+          <Search aria-hidden className="pointer-events-none absolute left-7 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            ref={inputRef}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Şehir ara…"
+            enterKeyHint="done"
+            autoComplete="off"
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return
+              const first = withCount[0] ?? rest[0]
+              if (first && term) pick(first)
+              else inputRef.current?.blur()
+            }}
+            className="h-12 w-full rounded-xl border border-border bg-muted/50 pl-10 pr-3 text-base font-semibold outline-none focus:border-primary"
+          />
+        </div>
+        <div className="max-h-[58dvh] overflow-y-auto overscroll-contain px-2 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+          {!term && (
+            <button type="button" onClick={() => pick("")} className={cn("flex h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] font-semibold active:bg-muted", !value && "text-brand")}>
+              <span className="flex-1">Tüm Türkiye</span>
+              {!value && <Check className="size-4" />}
+            </button>
+          )}
+          {anchor && known && !term && withCount.length === 0 && (
+            <p className="px-3 py-2 text-xs font-semibold text-amber-600">{anchor} için şu an eşleşen güzergâh yok</p>
+          )}
+          {withCount.length > 0 && <p className="px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">İlanı olanlar</p>}
+          {withCount.map((c) => row(c, known?.map.get(c)))}
+          {rest.length > 0 && withCount.length > 0 && <p className="px-3 pb-1 pt-3 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Diğer iller</p>}
+          {rest.map((c) => row(c))}
+          {withCount.length === 0 && rest.length === 0 && <p className="px-3 py-8 text-center text-sm text-muted-foreground">“{q}” bulunamadı</p>}
+        </div>
+      </div>
+    </Sheet>
   )
 }
