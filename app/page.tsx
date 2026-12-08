@@ -30,7 +30,7 @@ import { PremiumLock } from "@/components/PremiumLock"
 import { usePremium } from "@/components/PremiumProvider"
 import { AdSlot } from "@/components/AdSlot"
 import { FREE_DELAY_MINUTES, FREE_LIMITS, OPEN_PREMIUM_EVENT } from "@/lib/premium"
-import { normalizeSearchInput, searchTokens, searchVariants } from "@/lib/search"
+import { normalizeSearchInput, searchTokens, searchVariants, dropImpliedProvince } from "@/lib/search"
 import { CITY_NAMES } from "@/lib/route"
 import { DISTRICTS_BY_CITY } from "@/lib/districts"
 
@@ -56,12 +56,11 @@ const botCutoff = () => new Date(Date.now() - BOT_MAX_AGE_DAYS * 86400000).toISO
 
 // Kategori seçilince filtre sunucuda da uygulanır: yalnızca en yeni 60 ilanın içinden değil, tüm aktif ilanlar arasından seçilsin
 const CATEGORY_TERMS: Record<string, string[]> = {
-  Acil: ["acil"],
   "Kırkayak": ["kırkayak"],
   Kamyon: ["kamyon", "teker"],
   Kamyonet: ["kamyonet", "panelvan", "panel van", "pikap", "pick up", "pickup"],
   Frigo: ["frigo", "termokin", "soğuk zincir"],
-  Damperli: ["damper", "danper", "kısa dorse"],
+  Damperli: ["damper", "danper", "kısa dorse", "kısa tır"],
   "13.60 Açık Dorse": ["açık", "düz"],
   "Kapalı Dorse": ["tır", "tenteli", "kapalı", "perdeli", "dorse"],
 }
@@ -315,7 +314,7 @@ export default function Page() {
       if (s) {
         if (searchNormOk !== false) {
           // Hızlı yol: katlanmış tek sütun (009_arama_performans.sql). Kelime başına tek koşul; indeksli.
-          for (const token of searchTokens(s)) {
+          for (const token of dropImpliedProvince(searchTokens(s))) {
             userReq = userReq.ilike("search_norm", `%${token}%`)
             botReq = botReq.ilike("search_norm", `%${token}%`)
           }
@@ -586,7 +585,7 @@ export default function Page() {
 
   const filteredLoads = useMemo(() => {
     return visibleLoads.filter((load) => {
-      const filterMatch = activeFilter === "Tümü" || (activeFilter === "Acil" ? load.urgent : matchesVehicle(load, activeFilter))
+      const filterMatch = activeFilter === "Tümü" || matchesVehicle(load, activeFilter)
       const sourceMatch = sourceFilter === "all" || load.source === sourceFilter
       return filterMatch && sourceMatch
     })
@@ -625,7 +624,7 @@ export default function Page() {
   }, [activeTab])
 
   const openUrgent = () => {
-    setActiveFilter("Acil")
+    setActiveFilter("Tümü")
     setSourceFilter("all")
     setActiveTab("İlanlar")
   }
@@ -698,7 +697,6 @@ export default function Page() {
               </button>
               <div className="flex items-center gap-1.5">
                 <ThemeToggle className="size-10" />
-                <UrgentButton count={urgentTotal} onClick={openUrgent} />
                 {isGuest ? (
                   <button
                     onClick={handleLogout}
@@ -774,6 +772,12 @@ export default function Page() {
                 }}
                 placeholder="Şehir, ilçe, güzergâh, araç, yük veya firma ara..." 
                 enterKeyHint="search"
+                name="ilan-arama-kutusu"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                data-lpignore="true"
                 className="h-11 w-full rounded-xl border-border bg-card pl-10 pr-10 text-base shadow-[0_1px_2px_rgba(18,44,74,0.04)] md:text-sm" 
               />
               {searchFocused && query.trim().length > 0 && (() => {
@@ -805,7 +809,7 @@ export default function Page() {
                   </>}
                   {province && <>
                     <div className="flex items-center justify-between px-2 py-1.5"><p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{province} ilçeleri</p><button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => chooseLocation(province)} className="text-xs font-semibold text-brand">Tüm {province}</button></div>
-                    {(DISTRICTS_BY_CITY[province] ?? []).filter((name) => !locationProvince || wordStart(name, foldLocation(query).replace(foldLocation(province), "").trim())).map((name) => <button key={`${province}-${name}`} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => chooseLocation(`${province} ${name}`)} className="flex min-h-10 w-full items-center gap-2 rounded-xl px-3 text-left text-sm hover:bg-muted"><MapPin className="size-3.5 text-brand"/><span>{name}</span><span className="ml-auto text-[11px] text-muted-foreground">{province}</span></button>)}
+                    {(DISTRICTS_BY_CITY[province] ?? []).filter((name) => !locationProvince || wordStart(name, foldLocation(query).replace(foldLocation(province), "").trim())).map((name) => <button key={`${province}-${name}`} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => chooseLocation(name)} className="flex min-h-10 w-full items-center gap-2 rounded-xl px-3 text-left text-sm hover:bg-muted"><MapPin className="size-3.5 text-brand"/><span>{name}</span><span className="ml-auto text-[11px] text-muted-foreground">{province}</span></button>)}
                   </>}
                 </div>
               })()}
@@ -848,7 +852,6 @@ export default function Page() {
             {/* Masaüstü: aksiyonlar */}
             <div className="hidden items-center gap-3 lg:flex">
               <ThemeToggle />
-              <UrgentButton count={urgentTotal} onClick={openUrgent} />
               <button onClick={() => setActiveTab("Şirket Profili")} className="flex items-center gap-2.5 rounded-xl p-1.5 pr-3 transition-colors hover:bg-card">
                 <div className="grid size-9 place-items-center rounded-full bg-secondary text-sm font-bold text-foreground">{profile.initials}</div>
                 <div className="hidden text-left xl:block">
