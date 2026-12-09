@@ -134,8 +134,8 @@ const toCleanDisplay = (text: string) =>
     .filter((l) => l && /[\p{L}\p{N}]/u.test(l) && !isAdLine(l))
     .join("\n")
 
-const PREVIEW_PX = 92 // ~3 satır: bundan uzun ilanlar solarak kesilir, "Tamamını gör" çıkar
-const FADE = "linear-gradient(to bottom, #000 62%, transparent 100%)"
+const PREVIEW_PX = 68 // Mobilde yaklaşık 3 satır; uzun metin detay penceresinde açılır
+const FADE = "linear-gradient(to bottom, #000 78%, transparent 100%)"
 
 // Yüklenme saati (sabit Türkiye saati: sunucu/cihaz farkı olmasın)
 const clockOf = (iso?: string) => {
@@ -452,16 +452,16 @@ export const LoadCard = memo(function LoadCard({ load, searchQuery = "", isFavor
       }}
       style={{ contentVisibility: "auto", containIntrinsicSize: "auto 280px" }}
       className={cn(
-        "group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-[22px] border border-l-[3px] bg-card transition-all duration-200",
-        "shadow-[0_2px_12px_rgba(18,44,74,0.045)] hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(18,44,74,0.09)] dark:shadow-none",
+        "group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-[20px] border border-l-[3px] bg-card transition-all duration-200",
+        "shadow-[0_2px_10px_rgba(18,44,74,0.04)] hover:shadow-[0_8px_22px_rgba(18,44,74,0.08)] dark:shadow-none",
         load.urgent ? "border-brand/40 border-l-brand" : fresh === "hot" ? "border-border border-l-emerald-500" : fresh === "warm" ? "border-border border-l-amber-400" : "border-border border-l-border"
       )}
     >
       {load.urgent && <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#e5522f] to-[#f4a259]" />}
 
-      <div className="flex flex-1 flex-col gap-3 p-3.5 sm:gap-3.5 sm:p-5">
+      <div className="flex flex-1 flex-col gap-2.5 p-3 sm:gap-3 sm:p-4">
         {/* Üst: yüklenme zamanı + favori / menü */}
-        <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-2">
+        <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-1.5">
           <div className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">
             <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", fresh === "hot" ? "bg-emerald-500" : fresh === "warm" ? "bg-amber-500" : "bg-muted-foreground/40")} />
             <span className={cn("shrink-0 font-semibold", fresh === "hot" ? "text-emerald-600" : fresh === "warm" ? "text-amber-600" : "text-foreground/70")}>{load.time}</span>
@@ -484,28 +484,28 @@ export const LoadCard = memo(function LoadCard({ load, searchQuery = "", isFavor
         </div>
 
         {/* Güzergâh: Çıkış — tır — Varış, km tırın altında */}
-        <div className="flex flex-col gap-3.5">
-        <div className="min-w-0 space-y-3">
+        <div className="flex flex-col gap-2.5">
+        <div className="min-w-0 space-y-2">
         <RouteRow load={load} route={route} places={places} query={cleanQuery} onCitySearch={onCitySearch} />
 
         {/* Hızlı bilgi: yalnızca ilandan bulunabilen ton / zaman / ücret */}
         {(load.tonnage || load.timing || hasPrice || isPartial || isFull) && (
-          <div className="flex flex-wrap gap-1.5">
-            {isPartial && <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-1 text-[12px] font-extrabold text-amber-700 dark:text-amber-400">📦 Parça yük</span>}
-            {isFull && <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2.5 py-1 text-[12px] font-extrabold text-sky-700 dark:text-sky-400">🚛 Komple</span>}
-            {load.tonnage && <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-[12px] font-bold text-foreground"><Weight aria-hidden className="size-3.5 text-brand" />{load.tonnage}</span>}
-            {load.timing && <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-[12px] font-bold text-foreground"><Clock aria-hidden className="size-3.5 text-brand" />{load.timing}</span>}
-            {hasPrice && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[12px] font-extrabold text-emerald-700 dark:text-emerald-400"><Wallet aria-hidden className="size-3.5" />{load.price}</span>}
+          <div className="flex flex-wrap gap-1">
+            {isPartial && <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-extrabold text-amber-700 dark:text-amber-400">📦 Parça yük</span>}
+            {isFull && <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2 py-0.5 text-[11px] font-extrabold text-sky-700 dark:text-sky-400">🚛 Komple</span>}
+            {load.tonnage && <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-bold text-foreground"><Weight aria-hidden className="size-3.5 text-brand" />{load.tonnage}</span>}
+            {load.timing && <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-bold text-foreground"><Clock aria-hidden className="size-3.5 text-brand" />{load.timing}</span>}
+            {hasPrice && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-extrabold text-emerald-700 dark:text-emerald-400"><Wallet aria-hidden className="size-3.5" />{load.price}</span>}
           </div>
         )}
 
         </div>
         {/* İlan metni: botdan geldiği gibi, sembolsüz; uzunsa solar ve tamamı detayda */}
-        <div className="min-w-0 rounded-xl bg-background/80 px-3 py-3 ring-1 ring-border/50">
+        <div className="min-w-0 rounded-xl bg-background/70 px-2.5 py-2.5 ring-1 ring-border/50">
           <div
             ref={textRef}
             style={{ maxHeight: PREVIEW_PX, ...(clamped ? { maskImage: FADE, WebkitMaskImage: FADE } : null) }}
-            className="overflow-hidden px-0.5 text-[13.5px] leading-relaxed text-foreground/90 sm:text-sm"
+            className="overflow-hidden px-0.5 text-[13px] leading-[1.45] text-foreground/90 sm:text-sm"
           >
             <RichListingText text={cargoPreview} renderPlain={(t) => highlightMatch(t, cleanQuery)} />
           </div>
@@ -513,11 +513,10 @@ export const LoadCard = memo(function LoadCard({ load, searchQuery = "", isFavor
             <button
               type="button"
               onClick={() => setDetailOpen(true)}
-              className="mt-1.5 flex w-full items-center gap-2 rounded-lg border border-dashed border-brand/40 bg-brand/5 px-2.5 py-1.5 text-left text-[12px] font-bold text-brand active:opacity-60"
+              className="mt-1 flex w-full items-center gap-2 rounded-lg bg-brand/[0.07] px-2.5 py-1.5 text-left text-[11.5px] font-bold text-brand transition-colors hover:bg-brand/10 active:opacity-60"
             >
-              <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-brand" />
               <span className="min-w-0 flex-1 truncate">İlanın devamı var</span>
-              <span className="inline-flex shrink-0 items-center">Tamamını gör<ChevronDown className="size-4 -rotate-90" /></span>
+              <span className="inline-flex shrink-0 items-center">Tamamını gör<ChevronDown className="ml-0.5 size-3.5 -rotate-90" /></span>
             </button>
           )}
           {showMessage && (
@@ -534,14 +533,14 @@ export const LoadCard = memo(function LoadCard({ load, searchQuery = "", isFavor
           <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
             <button
               onClick={handleCall}
-              className="flex h-12 items-center justify-center gap-2 rounded-xl bg-brand text-sm font-bold text-white shadow-sm shadow-brand/10 transition-transform active:scale-[0.98] active:opacity-90 sm:text-[15px]"
+              className="flex h-11 items-center justify-center gap-2 rounded-xl bg-brand text-sm font-bold text-white shadow-sm shadow-brand/10 transition-transform active:scale-[0.98] active:opacity-90 sm:h-12 sm:text-[15px]"
             >
               <Phone className="size-[17px]" />
               Ara
             </button>
             <button
               onClick={handleWhatsApp}
-              className="flex h-12 items-center justify-center gap-2 rounded-xl border border-emerald-600/25 bg-emerald-600/10 text-sm font-bold text-emerald-700 transition-transform active:scale-[0.98] active:bg-emerald-600/20 dark:text-emerald-400 sm:text-[15px]"
+              className="flex h-11 items-center justify-center gap-2 rounded-xl border border-emerald-600/25 bg-emerald-600/10 text-sm font-bold text-emerald-700 transition-transform active:scale-[0.98] active:bg-emerald-600/20 dark:text-emerald-400 sm:h-12 sm:text-[15px]"
             >
               <MessageCircle className="size-[17px]" />
               WhatsApp
@@ -563,7 +562,7 @@ export const LoadCard = memo(function LoadCard({ load, searchQuery = "", isFavor
           subtitle={clockTime ? `${load.time} · ${clockTime}` : load.time}
           footer={
             hasPhone ? (
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-2 gap-2">
                 <button onClick={handleCall} className="flex h-12 items-center justify-center gap-2 rounded-xl bg-brand text-sm font-semibold text-white active:opacity-90">
                   <Phone className="size-[17px]" />
                   Ara
@@ -705,14 +704,14 @@ function RouteRow({ load, route, places, query, onCitySearch }: {
   onCitySearch?: (city: string) => void
 }) {
   const hasVeh = !isMissing(load.vehicle)
-  const vehicleText = hasVeh ? <span className="mt-1.5 inline-flex max-w-full items-center gap-1 rounded-full bg-card px-2.5 py-1 text-[11px] font-bold text-foreground/80 ring-1 ring-border"><Truck aria-hidden className="size-3 shrink-0 text-brand" /><span className="truncate">{load.vehicle}</span></span> : null
+  const vehicleText = hasVeh ? <span className="mt-1 inline-flex max-w-full items-center gap-1 rounded-full bg-card px-2 py-0.5 text-[10px] font-bold text-foreground/80 ring-1 ring-border"><Truck aria-hidden className="size-3 shrink-0 text-brand" /><span className="truncate">{load.vehicle}</span></span> : null
   return (
-    <div className="rounded-2xl bg-gradient-to-br from-muted/80 to-muted/30 px-3 py-3 ring-1 ring-border/60 sm:px-4 sm:py-3.5">
+    <div className="rounded-xl bg-gradient-to-br from-muted/75 to-muted/30 px-2.5 py-2.5 ring-1 ring-border/60 sm:rounded-2xl sm:px-4 sm:py-3.5">
       {route ? (
         <div className="flex items-center gap-2.5">
           <Place dot="bg-emerald-500" caption="Çıkış" name={route.from} label={highlightMatch(route.from, query)} sub={load.fromDistrict ?? load.districtOf?.[route.from]} align="left" onClick={onCitySearch ? () => onCitySearch(route.from) : undefined} />
-          <div className="flex w-[92px] shrink-0 flex-col items-center sm:w-[132px]">
-            <VehicleIcon vehicle={load.vehicle} className="h-10 w-full sm:h-14" />
+          <div className="flex w-[76px] shrink-0 flex-col items-center sm:w-[132px]">
+            <VehicleIcon vehicle={load.vehicle} className="h-8 w-full sm:h-14" />
             <div aria-hidden className="mt-1 flex w-full items-center">
               <i className="size-2 shrink-0 rounded-full bg-emerald-500" />
               <span className="mx-1 h-0 flex-1 border-t-2 border-dashed border-muted-foreground/35" />
@@ -724,15 +723,15 @@ function RouteRow({ load, route, places, query, onCitySearch }: {
         </div>
       ) : (
         <div className="flex items-center gap-3">
-          <div className="flex w-[104px] shrink-0 flex-col items-center sm:w-[132px]">
-            <VehicleIcon vehicle={load.vehicle} className="h-11 w-full sm:h-14" />
+          <div className="flex w-[84px] shrink-0 flex-col items-center sm:w-[132px]">
+            <VehicleIcon vehicle={load.vehicle} className="h-9 w-full sm:h-14" />
             {vehicleText}
           </div>
           <div className="min-w-0 flex-1">
             {places.length > 0 ? (
               <div className="flex flex-wrap gap-x-2.5 gap-y-0.5">
                 {places.slice(0, 4).map((t) => (
-                  <button key={t.city} type="button" disabled={!onCitySearch} onClick={() => onCitySearch?.(t.city)} className="max-w-full truncate text-left text-[16px] font-extrabold leading-tight text-foreground active:opacity-60">
+                  <button key={t.city} type="button" disabled={!onCitySearch} onClick={() => onCitySearch?.(t.city)} className="max-w-full truncate text-left text-[14px] font-extrabold leading-tight text-foreground active:opacity-60 sm:text-base">
                     {highlightMatch(t.label, query)}
                   </button>
                 ))}
