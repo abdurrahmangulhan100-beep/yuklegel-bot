@@ -286,7 +286,7 @@ export function ListingsView({
   ]
 
   return (
-    <div className="space-y-3.5 sm:space-y-5">
+    <div className="mx-auto w-full max-w-[1480px] space-y-4 px-0 sm:space-y-5">
       <div ref={topMarkerRef} aria-hidden="true" className="h-px scroll-mt-3" />
       {/* Ücretsiz plan: tek satırlık, sakin Premium bilgisi */}
       {!premiumLoading && !isPremium && (
@@ -306,9 +306,9 @@ export function ListingsView({
       )}
 
       {/* Başlık */}
-      <div className="flex items-end justify-between gap-4">
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-border/70 bg-card/70 px-3 py-3 shadow-sm sm:px-5 sm:py-4">
         <div className="min-w-0">
-          <h1 className="flex items-center gap-2 text-xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+          <h1 className="flex items-center gap-2 text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
             İlanlar
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-bold text-emerald-600">
               <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-emerald-500" />
@@ -327,7 +327,7 @@ export function ListingsView({
           type="button"
           aria-label="Yeni ilan oluştur"
           onClick={() => setIsCreateOpen(true)}
-          className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-brand px-3 text-xs font-bold text-white shadow-sm shadow-brand/15 transition-all hover:bg-brand/90 active:scale-[0.97] sm:h-11 sm:gap-2 sm:px-5 sm:text-sm"
+          className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand px-3.5 text-sm font-bold text-white shadow-sm shadow-brand/15 transition-all hover:bg-brand/90 active:scale-[0.97] sm:h-12 sm:px-5"
         >
           <Plus className="size-4 sm:size-5" />
           <span className="hidden min-[390px]:inline">İlan Ver</span>
@@ -335,14 +335,14 @@ export function ListingsView({
       </div>
 
       {/* Kaynak sekmeleri */}
-      <div className="grid grid-cols-3 gap-1 rounded-2xl border border-border bg-card p-1 shadow-sm dark:shadow-none">
+      <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-border/80 bg-card p-1.5 shadow-sm dark:shadow-none">
         {sources.map((s) => (
           <button
             key={s.key}
             onClick={() => setSourceFilter(s.key)}
             aria-pressed={sourceFilter === s.key}
             className={cn(
-              "flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-1.5 transition-all active:scale-[0.98]",
+              "flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl px-1.5 transition-all active:scale-[0.98] sm:min-h-13",
               sourceFilter === s.key ? s.active : "text-muted-foreground hover:bg-muted"
             )}
           >
@@ -357,10 +357,10 @@ export function ListingsView({
       </div>
 
       {/* Masaüstünde güzergâh + araç filtresi kaydırırken üstte sabit kalır (üst başlık 76 px) */}
-      <div className="space-y-3.5 sm:space-y-5 lg:sticky lg:top-[76px] lg:z-20 lg:-mx-8 lg:bg-background/90 lg:px-8 lg:py-2 lg:backdrop-blur-xl">
+      <div className="space-y-3.5 rounded-2xl border border-border/70 bg-card/45 p-2.5 sm:space-y-4 sm:p-4 lg:sticky lg:top-[76px] lg:z-20 lg:backdrop-blur-xl">
       {/* Güzergâh: iki büyük dokunma alanı, şehir seçimi alttan açılan pencerede */}
-      <div className="relative rounded-2xl border border-border bg-card p-1.5 shadow-sm dark:shadow-none">
-        <button type="button" onClick={() => setPicker("from")} className="flex h-14 w-full items-center gap-3 rounded-xl px-3 pr-16 text-left active:bg-muted/60">
+      <div className="relative rounded-xl border border-border/70 bg-card p-1.5 shadow-sm dark:shadow-none sm:p-2">
+        <button type="button" onClick={() => setPicker("from")} className="flex min-h-14 w-full items-center gap-3 rounded-xl px-3 pr-14 text-left transition-colors hover:bg-muted/50 active:bg-muted/60 sm:min-h-[60px]">
           <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-emerald-500/15"><MapPin className="size-4 text-emerald-600" /></span>
           <span className="min-w-0 flex-1">
             <span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Nereden</span>
@@ -369,7 +369,7 @@ export function ListingsView({
           <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground/60" />
         </button>
         <div aria-hidden className="mx-3 ml-[3.25rem] h-px bg-border" />
-        <button type="button" onClick={() => setPicker("to")} className="flex h-14 w-full items-center gap-3 rounded-xl px-3 pr-16 text-left active:bg-muted/60">
+        <button type="button" onClick={() => setPicker("to")} className="flex min-h-14 w-full items-center gap-3 rounded-xl px-3 pr-14 text-left transition-colors hover:bg-muted/50 active:bg-muted/60 sm:min-h-[60px]">
           <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full bg-brand/15"><MapPin className="size-4 text-brand" /></span>
           <span className="min-w-0 flex-1">
             <span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Nereye</span>
@@ -390,7 +390,7 @@ export function ListingsView({
 
       {/* Araç / tip çipleri (yatay kaydırma) */}
       <div className="-mx-4 sm:mx-0">
-        <div className="no-scrollbar flex snap-x items-stretch gap-2 overflow-x-auto scroll-px-4 px-4 pb-1.5 sm:flex-wrap sm:px-0">
+        <div className="no-scrollbar flex snap-x items-stretch gap-2 overflow-x-auto scroll-px-1 px-1 pb-1.5 sm:flex-wrap sm:px-0">
           {FILTER_OPTIONS.map((option) => {
             const active = activeFilter === option
             return (
@@ -399,7 +399,7 @@ export function ListingsView({
                 onClick={() => setActiveFilter(option)}
                 aria-pressed={active}
                 className={cn(
-                  "flex h-11 shrink-0 snap-start flex-row items-center gap-1.5 rounded-full border pl-2 pr-3.5 text-[13px] font-semibold transition-all active:scale-95",
+                  "flex h-10 shrink-0 snap-start flex-row items-center gap-1.5 rounded-xl border pl-2 pr-3.5 text-[13px] font-semibold transition-all active:scale-95 sm:h-11",
                   active ? "border-brand bg-brand text-white shadow-sm" : "border-border bg-card text-foreground/75 hover:border-input"
                 )}
               >
@@ -446,7 +446,7 @@ export function ListingsView({
 
       {/* İlan kartları */}
       {loading ? (
-        <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2 lg:gap-4">
+        <div className="grid grid-cols-1 items-start gap-3.5 sm:gap-4 xl:grid-cols-2 xl:gap-5">
           {[0, 1, 2].map((i) => (
             <div key={i} className="animate-pulse overflow-hidden rounded-2xl border border-border bg-card p-4">
               <div className="flex items-center gap-3">
@@ -499,7 +499,7 @@ export function ListingsView({
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2 lg:gap-4">
+        <div className="grid grid-cols-1 items-start gap-3.5 sm:gap-4 xl:grid-cols-2 xl:gap-5">
           {renderedItems.map((load) => (
             <LoadCard
               key={load.id}
