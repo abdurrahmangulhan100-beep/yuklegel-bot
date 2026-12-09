@@ -452,16 +452,16 @@ export const LoadCard = memo(function LoadCard({ load, searchQuery = "", isFavor
       }}
       style={{ contentVisibility: "auto", containIntrinsicSize: "auto 280px" }}
       className={cn(
-        "relative flex h-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-l-4 bg-card transition-shadow",
-        "shadow-sm hover:shadow-md dark:shadow-none",
+        "group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-[22px] border border-l-[3px] bg-card transition-all duration-200",
+        "shadow-[0_2px_12px_rgba(18,44,74,0.045)] hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(18,44,74,0.09)] dark:shadow-none",
         load.urgent ? "border-brand/40 border-l-brand" : fresh === "hot" ? "border-border border-l-emerald-500" : fresh === "warm" ? "border-border border-l-amber-400" : "border-border border-l-border"
       )}
     >
       {load.urgent && <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#e5522f] to-[#f4a259]" />}
 
-      <div className="flex flex-1 flex-col gap-2.5 p-3 sm:gap-3.5 sm:p-4">
+      <div className="flex flex-1 flex-col gap-3 p-3.5 sm:gap-3.5 sm:p-5">
         {/* Üst: yüklenme zamanı + favori / menü */}
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-2">
           <div className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">
             <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", fresh === "hot" ? "bg-emerald-500" : fresh === "warm" ? "bg-amber-500" : "bg-muted-foreground/40")} />
             <span className={cn("shrink-0 font-semibold", fresh === "hot" ? "text-emerald-600" : fresh === "warm" ? "text-amber-600" : "text-foreground/70")}>{load.time}</span>
@@ -484,8 +484,8 @@ export const LoadCard = memo(function LoadCard({ load, searchQuery = "", isFavor
         </div>
 
         {/* Güzergâh: Çıkış — tır — Varış, km tırın altında */}
-        <div className="grid gap-2.5 sm:grid-cols-2 sm:items-start sm:gap-4">
-        <div className="min-w-0 space-y-2.5">
+        <div className="flex flex-col gap-3.5">
+        <div className="min-w-0 space-y-3">
         <RouteRow load={load} route={route} places={places} query={cleanQuery} onCitySearch={onCitySearch} />
 
         {/* Hızlı bilgi: yalnızca ilandan bulunabilen ton / zaman / ücret */}
@@ -501,11 +501,11 @@ export const LoadCard = memo(function LoadCard({ load, searchQuery = "", isFavor
 
         </div>
         {/* İlan metni: botdan geldiği gibi, sembolsüz; uzunsa solar ve tamamı detayda */}
-        <div className="flex-1">
+        <div className="min-w-0 rounded-xl bg-background/80 px-3 py-3 ring-1 ring-border/50">
           <div
             ref={textRef}
             style={{ maxHeight: PREVIEW_PX, ...(clamped ? { maskImage: FADE, WebkitMaskImage: FADE } : null) }}
-            className="overflow-hidden px-0.5"
+            className="overflow-hidden px-0.5 text-[13.5px] leading-relaxed text-foreground/90 sm:text-sm"
           >
             <RichListingText text={cargoPreview} renderPlain={(t) => highlightMatch(t, cleanQuery)} />
           </div>
@@ -531,17 +531,17 @@ export const LoadCard = memo(function LoadCard({ load, searchQuery = "", isFavor
 
         {/* İletişim */}
         {hasPhone ? (
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
             <button
               onClick={handleCall}
-              className="flex h-11 items-center justify-center gap-2 rounded-xl bg-brand text-[15px] font-bold text-white shadow-sm active:scale-[0.98] active:opacity-90"
+              className="flex h-12 items-center justify-center gap-2 rounded-xl bg-brand text-sm font-bold text-white shadow-sm shadow-brand/10 transition-transform active:scale-[0.98] active:opacity-90 sm:text-[15px]"
             >
               <Phone className="size-[17px]" />
               Ara
             </button>
             <button
               onClick={handleWhatsApp}
-              className="flex h-11 items-center justify-center gap-2 rounded-xl border border-emerald-600/30 bg-emerald-600/10 text-[15px] font-bold text-emerald-700 active:scale-[0.98] active:bg-emerald-600/20 dark:text-emerald-400"
+              className="flex h-12 items-center justify-center gap-2 rounded-xl border border-emerald-600/25 bg-emerald-600/10 text-sm font-bold text-emerald-700 transition-transform active:scale-[0.98] active:bg-emerald-600/20 dark:text-emerald-400 sm:text-[15px]"
             >
               <MessageCircle className="size-[17px]" />
               WhatsApp
