@@ -156,7 +156,7 @@ const toCleanDisplay = (text: string) =>
     .filter((l) => l && /[\p{L}\p{N}]/u.test(l) && !isAdLine(l))
     .join("\n")
 
-const PREVIEW_PX = 68 // Mobilde yaklaşık 3 satır; uzun metin detay penceresinde açılır
+const PREVIEW_PX = 116 // Mobilde yaklaşık 5-6 satır; daha fazla ilan içeriği ilk bakışta görünür
 const FADE = "linear-gradient(to bottom, #000 78%, transparent 100%)"
 
 // Yüklenme saati (sabit Türkiye saati: sunucu/cihaz farkı olmasın)
@@ -527,17 +527,17 @@ export const LoadCard = memo(function LoadCard({ load, searchQuery = "", isFavor
 
         </div>
         {/* İlan metni: botdan geldiği gibi, sembolsüz; uzunsa solar ve tamamı detayda */}
-        <div className="min-w-0 rounded-2xl bg-background/80 px-3 py-3 ring-1 ring-border/60">
+        <div className="min-w-0 rounded-xl bg-background/55 px-2.5 py-2 ring-1 ring-border/45">
           {matchedTerms.length > 0 && (
-            <div className="mb-2 flex min-w-0 items-center gap-1.5 overflow-hidden text-[10px] font-bold text-brand">
-              <span className="shrink-0 rounded-full bg-brand/10 px-2 py-1">Aramanızla eşleşti</span>
+            <div className="mb-1.5 flex min-w-0 items-center gap-1.5 overflow-hidden text-[10px] font-bold text-brand">
+              <span className="shrink-0 rounded-full bg-brand/10 px-2 py-0.5">Arama eşleşmesi</span>
               <span className="truncate text-foreground/70">{matchedTerms.slice(0, 4).join(" · ")}</span>
             </div>
           )}
           <div
             ref={textRef}
             style={{ maxHeight: PREVIEW_PX, ...(clamped ? { maskImage: FADE, WebkitMaskImage: FADE } : null) }}
-            className="overflow-hidden px-0.5 text-[13px] leading-[1.45] text-foreground/90 sm:text-sm"
+            className="overflow-hidden px-0.5 text-[13px] leading-[1.5] text-foreground/90 sm:text-sm"
           >
             <RichListingText text={cargoPreview} renderPlain={(t) => highlightMatch(t, cleanQuery)} />
           </div>
@@ -545,14 +545,13 @@ export const LoadCard = memo(function LoadCard({ load, searchQuery = "", isFavor
             <button
               type="button"
               onClick={() => setDetailOpen(true)}
-              className="mt-1 flex w-full items-center gap-2 rounded-lg bg-brand/[0.07] px-2.5 py-1.5 text-left text-[11.5px] font-bold text-brand transition-colors hover:bg-brand/10 active:opacity-60"
+              className="mt-1 inline-flex min-h-6 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-bold text-brand transition-colors hover:bg-brand/[0.06] active:opacity-60"
             >
-              <span className="min-w-0 flex-1 truncate">İlanın devamı var</span>
-              <span className="inline-flex shrink-0 items-center">Tamamını gör<ChevronDown className="ml-0.5 size-3.5 -rotate-90" /></span>
+              <span>Devamını gör</span><ChevronDown className="size-3 -rotate-90" />
             </button>
           )}
           {showMessage && (
-            <p className="mt-1.5 line-clamp-2 text-xs italic leading-relaxed text-muted-foreground">
+            <p className="mt-1 line-clamp-2 text-[11px] italic leading-snug text-muted-foreground">
               {highlightMatch(load.message as string, cleanQuery)}
             </p>
           )}
