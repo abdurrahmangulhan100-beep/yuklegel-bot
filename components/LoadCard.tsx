@@ -15,6 +15,7 @@ import { Sheet } from "@/components/Sheet"
 import { VehicleIcon } from "@/components/VehicleIcon"
 import { usePremium } from "@/components/PremiumProvider"
 import { FREE_LIMITS, consumeContact, contactLimitMessage, openPremium } from "@/lib/premium"
+import { foldSearch, searchTokens } from "@/lib/search"
 
 export type Load = {
   id: string
@@ -75,24 +76,45 @@ const REPORT_REASONS = [
 ]
 
 const highlightMatch = (text: string, query: string) => {
-  if (!query || !text) return text
-
-  const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const regex = new RegExp(`(${escapedQuery})`, "gi")
-  const parts = text.split(regex)
-  const q = query.toLocaleLowerCase('tr-TR')
-
-  return parts.map((part, i) => {
-    const isMatch = part.toLocaleLowerCase('tr-TR') === q
-
-    return isMatch ? (
-      <mark key={i} className="rounded bg-[#fff1c2] dark:bg-amber-400/25 px-0.5 font-semibold text-foreground">
-        {part}
-      </mark>
-    ) : (
-      part
-    )
+  if (!query.trim() || !text) return text
+  // Türkçe karakterleri ve ASCII klavye yazımlarını eşleştirirken ekrandaki
+  // orijinal ilan metnini değiştirmeden vurgular.
+  const tokens = searchTokens(query)
+  if (!tokens.length) return text
+  const variants: Record<string, string> = {
+    i: "iıİI", s: "sşŞS", g: "gğĞG", u: "uüÜU", o: "oöÖO", c: "cçÇC",
+  }
+  const escaped = (value: string) => Array.from(value).map((ch) => {
+    const set = variants[ch] ?? ch
+    return set.length > 1 ? `[${set}]` : ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  }).join("")
+  const patterns = tokens.map((token) => new RegExp(escaped(token), "giu"))
+  const ranges: [number, number][] = []
+  for (const pattern of patterns) {
+    pattern.lastIndex = 0
+    let match: RegExpExecArray | null
+    while ((match = pattern.exec(text)) !== null) {
+      ranges.push([match.index, match.index + match[0].length])
+      if (!match[0].length) pattern.lastIndex++
+    }
+  }
+  if (!ranges.length) return text
+  ranges.sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  const merged: [number, number][] = []
+  for (const range of ranges) {
+    const last = merged[merged.length - 1]
+    if (last && range[0] <= last[1]) last[1] = Math.max(last[1], range[1])
+    else merged.push([...range])
+  }
+  const parts: React.ReactNode[] = []
+  let cursor = 0
+  merged.forEach(([from, to], index) => {
+    if (from > cursor) parts.push(text.slice(cursor, from))
+    parts.push(<mark key={`m-${index}`} className="rounded-md bg-amber-200/80 px-0.5 font-extrabold text-slate-950 ring-1 ring-amber-300/60 dark:bg-amber-300/25 dark:text-amber-100 dark:ring-amber-200/20">{text.slice(from, to)}</mark>)
+    cursor = to
   })
+  if (cursor < text.length) parts.push(text.slice(cursor))
+  return <>{parts}</>
 }
 
 
@@ -167,6 +189,9 @@ export const LoadCard = memo(function LoadCard({ load, searchQuery = "", isFavor
   const [shared, setShared] = useState(false)
 
   const cleanQuery = searchQuery.trim()
+  const queryTokens = searchTokens(cleanQuery)
+  const searchableText = foldSearch([load.from, load.to, load.cargo, load.message, load.company, load.vehicle, load.fromCity, load.toCity, load.fromDistrict, load.toDistrict, ...(load.cities ?? []), ...(load.extraCities ?? []), ...(load.destinations ?? [])].filter(Boolean).join(" "))
+  const matchedTerms = queryTokens.filter((token) => searchableText.includes(token))
   const isUserLoad = load.source === "user"
   const hasPhone = Boolean(load.phone) && load.phone !== "Belirtilmedi"
   // Engellenebilecek kimlik: kullanıcı ilanında kullanıcı id'si, saha ilanında telefon numarası
@@ -452,20 +477,21 @@ export const LoadCard = memo(function LoadCard({ load, searchQuery = "", isFavor
       }}
       style={{ contentVisibility: "auto", containIntrinsicSize: "auto 280px" }}
       className={cn(
-        "group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-[20px] border border-l-[3px] bg-card transition-all duration-200",
-        "shadow-[0_2px_10px_rgba(18,44,74,0.04)] hover:shadow-[0_8px_22px_rgba(18,44,74,0.08)] dark:shadow-none",
+        "group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-[24px] border border-l-[3px] bg-card transition-all duration-200",
+        "shadow-[0_5px_22px_rgba(18,44,74,0.055)] hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(18,44,74,0.10)] dark:shadow-none",
         load.urgent ? "border-brand/40 border-l-brand" : fresh === "hot" ? "border-border border-l-emerald-500" : fresh === "warm" ? "border-border border-l-amber-400" : "border-border border-l-border"
       )}
     >
       {load.urgent && <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#e5522f] to-[#f4a259]" />}
 
-      <div className="flex flex-1 flex-col gap-2.5 p-3 sm:gap-3 sm:p-4">
+      <div className="flex flex-1 flex-col gap-3 p-3.5 sm:gap-3.5 sm:p-4">
         {/* Üst: yüklenme zamanı + favori / menü */}
         <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-1.5">
           <div className="flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">
             <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", fresh === "hot" ? "bg-emerald-500" : fresh === "warm" ? "bg-amber-500" : "bg-muted-foreground/40")} />
             <span className={cn("shrink-0 font-semibold", fresh === "hot" ? "text-emerald-600" : fresh === "warm" ? "text-amber-600" : "text-foreground/70")}>{load.time}</span>
             {isUserLoad && <span className="truncate">· {highlightMatch(displayCompany, cleanQuery)}</span>}
+            {!isUserLoad && <span className="ml-1 inline-flex shrink-0 items-center rounded-full bg-sky-500/10 px-2 py-0.5 text-[10px] font-bold text-sky-700 dark:text-sky-300">Saha ilanı</span>}
           </div>
           <div className="-mr-1.5 flex shrink-0 items-center">
             <button
@@ -501,7 +527,13 @@ export const LoadCard = memo(function LoadCard({ load, searchQuery = "", isFavor
 
         </div>
         {/* İlan metni: botdan geldiği gibi, sembolsüz; uzunsa solar ve tamamı detayda */}
-        <div className="min-w-0 rounded-xl bg-background/70 px-2.5 py-2.5 ring-1 ring-border/50">
+        <div className="min-w-0 rounded-2xl bg-background/80 px-3 py-3 ring-1 ring-border/60">
+          {matchedTerms.length > 0 && (
+            <div className="mb-2 flex min-w-0 items-center gap-1.5 overflow-hidden text-[10px] font-bold text-brand">
+              <span className="shrink-0 rounded-full bg-brand/10 px-2 py-1">Aramanızla eşleşti</span>
+              <span className="truncate text-foreground/70">{matchedTerms.slice(0, 4).join(" · ")}</span>
+            </div>
+          )}
           <div
             ref={textRef}
             style={{ maxHeight: PREVIEW_PX, ...(clamped ? { maskImage: FADE, WebkitMaskImage: FADE } : null) }}
@@ -533,14 +565,14 @@ export const LoadCard = memo(function LoadCard({ load, searchQuery = "", isFavor
           <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
             <button
               onClick={handleCall}
-              className="flex h-11 items-center justify-center gap-2 rounded-xl bg-brand text-sm font-bold text-white shadow-sm shadow-brand/10 transition-transform active:scale-[0.98] active:opacity-90 sm:h-12 sm:text-[15px]"
+              className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-brand text-sm font-bold text-white shadow-sm shadow-brand/10 transition-transform active:scale-[0.98] active:opacity-90 sm:h-12 sm:text-[15px]"
             >
               <Phone className="size-[17px]" />
               Ara
             </button>
             <button
               onClick={handleWhatsApp}
-              className="flex h-11 items-center justify-center gap-2 rounded-xl border border-emerald-600/25 bg-emerald-600/10 text-sm font-bold text-emerald-700 transition-transform active:scale-[0.98] active:bg-emerald-600/20 dark:text-emerald-400 sm:h-12 sm:text-[15px]"
+              className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-emerald-600/25 bg-emerald-600/10 text-sm font-bold text-emerald-700 transition-transform active:scale-[0.98] active:bg-emerald-600/20 dark:text-emerald-400 sm:h-12 sm:text-[15px]"
             >
               <MessageCircle className="size-[17px]" />
               WhatsApp
@@ -706,7 +738,7 @@ function RouteRow({ load, route, places, query, onCitySearch }: {
   const hasVeh = !isMissing(load.vehicle)
   const vehicleText = hasVeh ? <span className="mt-1 inline-flex max-w-full items-center gap-1 rounded-full bg-card px-2 py-0.5 text-[10px] font-bold text-foreground/80 ring-1 ring-border"><Truck aria-hidden className="size-3 shrink-0 text-brand" /><span className="truncate">{load.vehicle}</span></span> : null
   return (
-    <div className="rounded-xl bg-gradient-to-br from-muted/75 to-muted/30 px-2.5 py-2.5 ring-1 ring-border/60 sm:rounded-2xl sm:px-4 sm:py-3.5">
+    <div className="rounded-2xl bg-gradient-to-br from-slate-50 to-slate-100/70 px-2.5 py-3 ring-1 ring-slate-200/80 dark:from-muted/80 dark:to-muted/35 dark:ring-border sm:px-4 sm:py-3.5">
       {route ? (
         <div className="flex items-center gap-2.5">
           <Place dot="bg-emerald-500" caption="Çıkış" name={route.from} label={highlightMatch(route.from, query)} sub={load.fromDistrict ?? load.districtOf?.[route.from]} align="left" onClick={onCitySearch ? () => onCitySearch(route.from) : undefined} />
