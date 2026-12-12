@@ -416,9 +416,10 @@ export function ListingsView({
       </div>
 
       {!loading && searchQuery.trim().length > 0 && (
-        <div className="flex min-w-0 items-center gap-2 rounded-xl bg-brand/[0.06] px-3 py-2 text-xs text-foreground">
-          <Search className="size-3.5 shrink-0 text-brand" />
-          <span className="truncate">Arama: <b>{searchQuery}</b></span>
+        <div className="flex min-w-0 items-center gap-2.5 rounded-2xl border border-brand/15 bg-gradient-to-r from-brand/[0.09] to-transparent px-3.5 py-3 text-xs text-foreground">
+          <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand"><Search className="size-4" /></span>
+          <span className="min-w-0 flex-1"><span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Arama sonuçları</span><span className="block truncate text-[13px] font-extrabold">“{searchQuery}”</span></span>
+          <span className="shrink-0 rounded-full bg-card px-2.5 py-1 text-[11px] font-extrabold tabular-nums text-brand ring-1 ring-brand/15">{visibleLoads.length} ilan</span>
         </div>
       )}
 
@@ -446,7 +447,7 @@ export function ListingsView({
 
       {/* İlan kartları */}
       {loading ? (
-        <div className="grid grid-cols-1 items-start gap-3.5 sm:gap-4 xl:grid-cols-2 xl:gap-5">
+        <div className="grid grid-cols-1 items-start gap-3 sm:gap-4 xl:grid-cols-2 xl:gap-5">
           {[0, 1, 2].map((i) => (
             <div key={i} className="animate-pulse overflow-hidden rounded-2xl border border-border bg-card p-4">
               <div className="flex items-center gap-3">
@@ -499,7 +500,7 @@ export function ListingsView({
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 items-start gap-3.5 sm:gap-4 xl:grid-cols-2 xl:gap-5">
+        <div className="grid grid-cols-1 items-start gap-3 sm:gap-4 xl:grid-cols-2 xl:gap-5">
           {renderedItems.map((load) => (
             <LoadCard
               key={load.id}
