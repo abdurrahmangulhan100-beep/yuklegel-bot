@@ -300,7 +300,7 @@ export default function Page() {
 
   const fetchListings = useCallback(async (searchStr = "", size = PAGE_SIZE): Promise<void> => {
     const reqId = ++reqIdRef.current
-    if (!hasLoadedRef.current) setIsLoading(true)
+    setIsLoading(true)
     try {
       if (!supabase) {
         setListingsError("Veritabanı bağlantısı kurulamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.")
@@ -319,8 +319,10 @@ export default function Page() {
       // Her kelimeyi ayrı ayrı arar; kelimelerin sırası önemli değildir.
       // Türkçe karakterler ASCII karşılıklarıyla da eşleştirilir (ör. "soguk" / "soğuk").
       const s = normalizeSearchInput(searchStr)
+      // Sayısal aramalarda telefon/tonaj gibi alanlar da taransın; search_norm bu alanları içermeyebilir.
+      const useSearchNorm = searchNormOk !== false && !/\d/.test(s)
       if (s) {
-        if (searchNormOk !== false) {
+        if (useSearchNorm) {
           // Hızlı yol: katlanmış tek sütun (009_arama_performans.sql). Kelime başına tek koşul; indeksli.
           for (const token of dropImpliedProvince(searchTokens(s))) {
             userReq = userReq.ilike("search_norm", `%${token}%`)
@@ -328,15 +330,15 @@ export default function Page() {
           }
         } else {
           // Yedek yol (SQL henüz çalıştırılmadıysa): eski varyant yöntemi, URL'yi taşırmamak için kelime ve varyant sayısı sınırlı
-          const uFields = ["from_city", "to_city", "cargo_detail", "company_name", "message", "vehicle_type"]
-          const bFields = ["from_city", "to_city", "cargo_detail", "company_name"]
+          const uFields = ["from_city", "to_city", "cargo_detail", "company_name", "message", "vehicle_type", "phone"]
+          const bFields = ["from_city", "to_city", "cargo_detail", "company_name", "phone"]
           const applyTokenSearch = (query: typeof userReq, fields: string[], token: string) => {
             const clauses = searchVariants(token, 12).flatMap((variant) =>
               fields.map((field) => `${field}.ilike.%${variant}%`)
             )
             return query.or(clauses.join(","))
           }
-          for (const token of s.split(" ").filter(Boolean).slice(0, 3)) {
+          for (const token of searchTokens(s, 4)) {
             userReq = applyTokenSearch(userReq, uFields, token)
             botReq = applyTokenSearch(botReq, bFields, token)
           }
@@ -375,11 +377,11 @@ export default function Page() {
       if (reqId !== reqIdRef.current) return // daha yeni bir istek başlamış, bu sonucu at
 
       // search_norm sütunu veritabanında yoksa (009 henüz çalışmadı) bir kez yedek yönteme geç ve aynı aramayı yeniden yap
-      if (s && searchNormOk !== false && [userRes.error, botRes.error].some((e) => e && (e.code === "42703" || /search_norm/i.test(e.message ?? "")))) {
+      if (useSearchNorm && [userRes.error, botRes.error].some((e) => e && (e.code === "42703" || /search_norm/i.test(e.message ?? "")))) {
         searchNormOk = false
         return fetchListings(searchStr, size)
       }
-      if (s && !userRes.error && !botRes.error) searchNormOk = true
+      if (useSearchNorm && !userRes.error && !botRes.error) searchNormOk = true
       if (!userRes.error && userRes.data?.[0]) userCols = colsWithout(userRes.data[0], userCols)
       if (!botRes.error && botRes.data?.[0]) botCols = colsWithout(botRes.data[0], botCols)
       // İki kaynaktan biri hata verirse diğerinin eksik sonuçlarını tam liste gibi yayınlama.
@@ -610,9 +612,9 @@ export default function Page() {
   const stats = useMemo(() => {
     const uniqueRoutes = new Set(visibleLoads.filter(l => l.from && l.to && l.from !== "-" && l.to !== "-").map(l => `${l.from}-${l.to}`)).size
     return {
-      activeTotal: totals ? totals.user + totals.bot : visibleLoads.length,
-      todayUserCount: totals ? totals.user : visibleLoads.filter(l => l.source === "user").length,
-      botCount: totals ? totals.bot : visibleLoads.filter(l => l.source === "bot").length,
+      activeTotal: totals ? totals.user + totals.bot : undefined,
+      todayUserCount: totals ? totals.user : undefined,
+      botCount: totals ? totals.bot : undefined,
       pendingTrips: visibleLoads.filter(l => l.source === "user" && l.userId === currentUserId).length,
       activeRoutesCount: uniqueRoutes,
       last24h: last24h ?? undefined,
