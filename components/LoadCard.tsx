@@ -477,7 +477,7 @@ export const LoadCard = memo(function LoadCard({ load, searchQuery = "", isFavor
       }}
       style={{ contentVisibility: "auto", containIntrinsicSize: "auto 280px" }}
       className={cn(
-        "group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-[24px] border border-l-[3px] bg-card transition-all duration-200",
+        "group relative flex h-full cursor-pointer flex-col overflow-hidden rounded-[24px] border border-l-[3px] bg-card transition-all duration-200 active:scale-[0.998] animate-rise",
         "shadow-[0_5px_22px_rgba(18,44,74,0.055)] hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(18,44,74,0.10)] dark:shadow-none",
         load.urgent ? "border-brand/40 border-l-brand" : fresh === "hot" ? "border-border border-l-emerald-500" : fresh === "warm" ? "border-border border-l-amber-400" : "border-border border-l-border"
       )}
