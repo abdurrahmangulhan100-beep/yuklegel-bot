@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils"
 import { CITY_NAMES, analyzeListing, fold } from "@/lib/route"
 import { supabase } from "@/lib/supabase"
 import { SourceInfoButton } from "@/components/SourceInfo"
+import { matchesSelectedRoute } from "@/lib/listing-route-match"
 
 type ListingsViewProps = {
   loads: Load[]
@@ -113,9 +114,13 @@ async function loadStat(city: string, mode: "dest" | "orig", premium: boolean): 
       const toCity: string | undefined = a.to?.city
       const cities: string[] = a.cities ?? []
       const dests: string[] = a.destinations ?? []
-      const origins = Array.from(new Set([fromCity, ...(fromCity ? [] : cities)].filter(Boolean) as string[]))
-      const targets = Array.from(new Set([toCity, ...dests, ...(toCity ? [] : cities)].filter(Boolean) as string[]))
-      const ok = mode === "dest" ? origins.includes(city) : targets.includes(city)
+      // Yönü belirlenemeyen şehir listeleri güzergâh istatistiğine katılmaz.
+      // Aksi halde ilanın herhangi bir yerinde geçen şehir yanlış çıkış/varış sayılabilir.
+      const origins = fromCity ? [fromCity] : []
+      const targets = Array.from(new Set([toCity, ...dests].filter(Boolean) as string[]))
+      const ok = mode === "dest"
+        ? Boolean(fromCity && toCity && origins.includes(city))
+        : Boolean(fromCity && toCity && targets.includes(city))
       if (!ok) continue
       if (dupKey) seenBot.add(dupKey)
       total++
@@ -222,9 +227,6 @@ export function ListingsView({
     r.setActiveFilter("Tümü"); r.setSourceFilter("all"); r.onRouteChange?.("", "")
   }, [searchQuery])
 
-  const matchFrom = (l: Load, c: string) => (l.fromCity ? l.fromCity === c : (l.cities ?? []).includes(c))
-  const matchTo = (l: Load, c: string) => (l.toCity ? l.toCity === c || (l.destinations ?? []).includes(c) : (l.cities ?? []).includes(c))
-
   // Seçilen şehre göre diğer listedeki şehirlerin ilan sayıları (tüm ilanlar)
   const [destStat, setDestStat] = useState<CityStat | null>(null) // from seçiliyken: varışlar
   const [origStat, setOrigStat] = useState<CityStat | null>(null) // to seçiliyken: çıkışlar
@@ -257,9 +259,9 @@ export function ListingsView({
     }
     const list = loads.filter((l) => {
       if (!matchSearch(l)) return false
-      if (from && !matchFrom(l, from)) return false
-      if (to && !matchTo(l, to)) return false
-      if (from && to && from !== to && l.fromCity && l.toCity && !(l.fromCity === from && matchTo(l, to))) return false
+      // İki uç seçildiyse yalnızca yönü kesinleşmiş, tam eşleşen güzergâh gösterilir.
+      // Yalnızca şehir adlarını içeren ama yönü belirsiz ilanlar yanlış rota sonucu üretmez.
+      if (!matchesSelectedRoute(l, from, to)) return false
       return true
     })
     if (sort === "new") return list
