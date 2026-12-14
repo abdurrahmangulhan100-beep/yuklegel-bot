@@ -127,6 +127,7 @@ export default function Page() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
+  const [listingsError, setListingsError] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState("Genel Bakış")
   const [currentUserId, setCurrentUserId] = useState<string | null>(null)
   const [isGuest, setIsGuest] = useState(false)
@@ -269,7 +270,12 @@ export default function Page() {
         supabase.from("listings").select("id", head).eq("urgent", true),
         late(supabase.from("bot_listings").select("id", head).ilike("cargo_detail", "%acil%").gte("created_at", cutoff)),
       ])
-      setTotals({ user: u.count ?? 0, bot: b.count ?? 0, urgent: (uu.count ?? 0) + (bu.count ?? 0) })
+      // Bir kaynak hata verdiyse eksik sayaçları sıfır gibi göstermeyiz; son doğrulanmış sayaç korunur.
+      if (u.error || b.error || uu.error || bu.error || u.count == null || b.count == null) {
+        console.error("İlan sayaçları eksik geldi:", u.error ?? b.error ?? uu.error ?? bu.error)
+      } else {
+        setTotals({ user: u.count, bot: b.count, urgent: (uu.count ?? 0) + (bu.count ?? 0) })
+      }
 
       // Son 24 saatte sisteme düşen gerçek ilan sayısı (yalnızca sayı döner; recent_listing_count zaten kurulu)
       // Önce silinen ilanları da sayan kalıcı sayaç (008_gunluk_sayac.sql); kurulu değilse eski yönteme düşer
@@ -296,8 +302,10 @@ export default function Page() {
     const reqId = ++reqIdRef.current
     if (!hasLoadedRef.current) setIsLoading(true)
     try {
-      if (!supabase) return
-
+      if (!supabase) {
+        setListingsError("Veritabanı bağlantısı kurulamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.")
+        return
+      }
       let userReq = supabase.from("listings").select(userCols as "*")
       let botReq = supabase.from("bot_listings").select(botCols as "*").gte("created_at", botCutoff())
 
@@ -374,8 +382,12 @@ export default function Page() {
       if (s && !userRes.error && !botRes.error) searchNormOk = true
       if (!userRes.error && userRes.data?.[0]) userCols = colsWithout(userRes.data[0], userCols)
       if (!botRes.error && botRes.data?.[0]) botCols = colsWithout(botRes.data[0], botCols)
-      if (userRes.error) console.error("User listings hatası:", userRes.error)
-      if (botRes.error) console.error("Bot listings hatası:", botRes.error)
+      // İki kaynaktan biri hata verirse diğerinin eksik sonuçlarını tam liste gibi yayınlama.
+      if (userRes.error || botRes.error) {
+        console.error("İlan kaynaklarından veri alınamadı:", { user: userRes.error, bot: botRes.error })
+        setListingsError("İlanların tamamı şu anda alınamadı. Eksik sonuç göstermemek için listeyi güncellemedik. Lütfen tekrar deneyin.")
+        return
+      }
 
       const userRows: DatabaseListing[] = [...(userRes.data || [])]
       const seen = new Set(userRows.map((r) => String(r.id)))
@@ -401,10 +413,12 @@ export default function Page() {
       })
       // Aynı saha ilanı tekrar tekrar paylaşıldıysa tek karta indir
       const merged = dedupeLoads(sorted)
+      setListingsError(null)
       setLoads((prev) => reuseLoads(prev, merged))
       setHasMore((userRes.data?.length ?? 0) >= effSize || (botRes.data?.length ?? 0) >= effSize)
     } catch (err) {
       console.error("Veri çekme hatası:", err)
+      setListingsError("İlanlar yüklenirken bağlantı hatası oluştu. Lütfen tekrar deneyin.")
     } finally {
       if (reqId === reqIdRef.current) {
         hasLoadedRef.current = true
@@ -896,7 +910,9 @@ export default function Page() {
             <ListingsView 
               loads={filteredLoads} 
               stats={stats} 
-              loading={isLoading} 
+              loading={isLoading}
+              dataError={listingsError}
+              onRetry={() => fetchListings(debouncedQuery, pageSizeRef.current)}
               activeFilter={activeFilter} 
               setActiveFilter={setActiveFilter} 
               sourceFilter={sourceFilter} 
