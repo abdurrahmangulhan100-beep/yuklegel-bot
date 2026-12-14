@@ -291,6 +291,11 @@ function routeFromMentions(text: string, ms: Mention[]): TextRoute {
   let to = ms.find((m) => m.kind === "to" && m.city !== from?.city)
   const explicit = Boolean(from && to)
 
+  // İki şehir yalnızca çıplak isim olarak geçiyorsa yön tahmin etmeyiz.
+  // Örn. "Konya Bursa İstanbul" birden fazla anlam taşıyabilir; kartta yanlış
+  // Nereden → Nereye göstermek yerine yalnızca şehir etiketleri bırakılır.
+  if (!from && !to) return { explicit: false }
+
   // 3) Eksik tarafı sıraya bakarak tamamla
   if (from && !to) {
     to = ms.find((m) => m.city !== from!.city && m.start > from!.start) ?? ms.find((m) => m.city !== from!.city)
