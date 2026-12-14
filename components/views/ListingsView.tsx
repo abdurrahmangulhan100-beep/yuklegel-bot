@@ -18,8 +18,8 @@ import { SourceInfoButton } from "@/components/SourceInfo"
 type ListingsViewProps = {
   loads: Load[]
   stats: {
-    activeTotal: number
-    todayUserCount: number
+    activeTotal?: number
+    todayUserCount?: number
     pendingTrips: number
     activeRoutesCount: number
     botCount?: number
@@ -336,7 +336,7 @@ export function ListingsView({
             {typeof stats.last24h === "number" && stats.last24h > 0 && (
               <><b className="font-bold text-foreground">{fmt(stats.last24h)}</b> yeni ilan son 24 saatte · </>
             )}
-            {fmt(stats.activeTotal)} aktif ilan · güzergâhını seç, ara.
+            {typeof stats.activeTotal === "number" ? `${fmt(stats.activeTotal)} aktif ilan` : "İlan sayısı doğrulanıyor"} · güzergâhını seç, ara.
           </p>
           <SourceInfoButton className="mt-0.5 -ml-0.5 inline-flex min-h-9 items-center gap-1.5 rounded-full px-1 text-xs font-semibold text-foreground/80 active:opacity-70" />
         </div>
@@ -436,14 +436,14 @@ export function ListingsView({
         <div className="flex min-w-0 items-center gap-2.5 rounded-2xl border border-brand/15 bg-gradient-to-r from-brand/[0.09] to-transparent px-3.5 py-3 text-xs text-foreground">
           <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand"><Search className="size-4" /></span>
           <span className="min-w-0 flex-1"><span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Arama sonuçları</span><span className="block truncate text-[13px] font-extrabold">“{searchQuery}”</span></span>
-          <span className="shrink-0 rounded-full bg-card px-2.5 py-1 text-[11px] font-extrabold tabular-nums text-brand ring-1 ring-brand/15">{visibleLoads.length} ilan</span>
+          <span className="shrink-0 rounded-full bg-card px-2.5 py-1 text-[11px] font-extrabold tabular-nums text-brand ring-1 ring-brand/15">{hasMore ? `En az ${fmt(visibleLoads.length)} ilan` : `${fmt(visibleLoads.length)} ilan`}</span>
         </div>
       )}
 
       {!loading && (
         <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
           <span className="min-w-0 flex-1 truncate">
-            <span className="text-sm font-extrabold text-foreground">{visibleLoads.length}{hasMore ? "+" : ""}</span> ilan
+            <span className="text-sm font-extrabold text-foreground">{fmt(visibleLoads.length)}{hasMore ? "+" : ""}</span> {hasMore ? "görüntülenen ilan" : "ilan"}
             {(from || to) && <span className="font-semibold text-foreground/70"> · {from || "Tümü"} → {to || "Tümü"}</span>}
           </span>
           {(hasExtraFilters || activeFilter !== "Tümü" || sourceFilter !== "all") && (
@@ -500,11 +500,13 @@ export function ListingsView({
           <div className="mx-auto mb-4 grid size-16 place-items-center rounded-2xl bg-muted text-foreground/80">
             <PackageSearch className="size-8" />
           </div>
-          <p className="text-base font-bold text-foreground">Aramanıza uygun aktif ilan bulunamadı</p>
+          <p className="text-base font-bold text-foreground">{hasMore ? "Henüz eşleşen ilan bulunamadı" : "Aramanıza uygun aktif ilan bulunamadı"}</p>
           <p className="mx-auto mt-1 max-w-xs text-sm text-muted-foreground">
-            {from && to
-              ? `${from} → ${to} güzergâhında şu an ilan yok.`
-              : "Filtrelerinizi değiştirmeyi veya arama teriminizi temizlemeyi deneyin."}
+            {hasMore
+              ? "Daha fazla kayıt yüklenmedi. Devam ederek diğer ilanları da kontrol edebilirsiniz."
+              : from && to
+                ? `${from} → ${to} güzergâhında şu an ilan yok.`
+                : "Filtrelerinizi değiştirmeyi veya arama teriminizi temizlemeyi deneyin."}
           </p>
           {from && to && (
             <div className="mt-4 flex flex-wrap justify-center gap-2">
@@ -654,8 +656,11 @@ function CityPicker({ open, title, value, anchor, stat, onClose, onPick }: {
               {!value && <Check className="size-4" />}
             </button>
           )}
+          {anchor && stat?.failed && !term && (
+            <p role="status" className="mx-3 my-2 rounded-lg bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-700 dark:text-amber-300">{anchor} için ilan sayıları şu anda doğrulanamadı. İller listeleniyor; sayı gösterilmiyor.</p>
+          )}
           {anchor && known && !term && withCount.length === 0 && (
-            <p className="px-3 py-2 text-xs font-semibold text-amber-600">{anchor} için şu an eşleşen güzergâh yok</p>
+            <p className="px-3 py-2 text-xs font-semibold text-muted-foreground">{anchor} için eşleşen güzergâh ilanı bulunamadı</p>
           )}
           {withCount.length > 0 && <p className="px-3 pb-1 pt-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">İlanı olanlar</p>}
           {withCount.map((c) => row(c, known?.map.get(c)))}
