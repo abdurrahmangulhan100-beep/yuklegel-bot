@@ -119,6 +119,57 @@ const highlightMatch = (text: string, query: string) => {
 
 
 // İlanın kaynak metni aynen korunur; yalnızca kart önizlemesinde telefonlar maskelenir.
+// Açıkça ok işaretiyle ayrılmış birden fazla rota varsa, satırları yeniden yazmadan
+// her rotayı ayrı görsel bölümde sunarız. Şehir/yük/araç tahmini veya metin düzeltmesi yapılmaz.
+type RawRouteSection = { heading: string; lines: string[] }
+type RawMessageGroups = { intro: string[]; routes: RawRouteSection[] }
+
+function splitExplicitRouteSections(text: string): RawMessageGroups | null {
+  const lines = text.split("\n")
+  const routeLine = /(?:➡️?|→|➜|➝|⟶|⇒|➔|➞)/u
+  const indexes = lines
+    .map((line, index) => ({ line, index }))
+    .filter(({ line }) => routeLine.test(line) && /\p{L}{2,}/u.test(line))
+    .map(({ index }) => index)
+  if (indexes.length < 2) return null
+
+  const intro = lines.slice(0, indexes[0])
+  const routes = indexes.map((start, i) => ({
+    heading: lines[start],
+    lines: lines.slice(start + 1, indexes[i + 1] ?? lines.length),
+  }))
+  return { intro, routes }
+}
+
+function RawListingPresentation({ text, renderPlain }: { text: string; renderPlain?: (value: string) => React.ReactNode }) {
+  const groups = splitExplicitRouteSections(text)
+  if (!groups) return <RichListingText text={text} renderPlain={renderPlain} />
+
+  const renderLine = (value: string) => renderPlain ? renderPlain(value) : value
+  const intro = groups.intro.join("\n")
+  return (
+    <div className="space-y-2.5">
+      {intro.trim() && (
+        <div className="rounded-xl bg-muted/35 px-3 py-2">
+          <RichListingText text={intro} renderPlain={renderPlain} />
+        </div>
+      )}
+      {groups.routes.map((section, index) => (
+        <section key={`${index}-${section.heading}`} className="overflow-hidden rounded-xl border border-border/70 bg-card">
+          <div className="flex items-start gap-2 border-b border-border/60 bg-muted/45 px-3 py-2.5">
+            <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-brand/10 text-[10px] font-extrabold text-brand">{index + 1}</span>
+            <p className="min-w-0 flex-1 break-words text-[13px] font-extrabold leading-snug text-foreground">{renderLine(section.heading)}</p>
+          </div>
+          {section.lines.some((line) => line.trim()) && (
+            <div className="px-3 py-2.5">
+              <RichListingText text={section.lines.join("\n")} renderPlain={renderPlain} />
+            </div>
+          )}
+        </section>
+      ))}
+    </div>
+  )
+}
 
 const PREVIEW_PX = 116 // Mobilde yaklaşık 5-6 satır; daha fazla ilan içeriği ilk bakışta görünür
 const FADE = "linear-gradient(to bottom, #000 78%, transparent 100%)"
@@ -503,7 +554,7 @@ export const LoadCard = memo(function LoadCard({ load, searchQuery = "", isFavor
             style={{ maxHeight: PREVIEW_PX, ...(clamped ? { maskImage: FADE, WebkitMaskImage: FADE } : null) }}
             className="overflow-hidden px-0.5 text-[13px] leading-[1.5] text-foreground/90 sm:text-sm"
           >
-            <RichListingText text={cargoPreview} renderPlain={(t) => highlightMatch(t, cleanQuery)} />
+            <RawListingPresentation text={cargoPreview} renderPlain={(t) => highlightMatch(t, cleanQuery)} />
           </div>
           {clamped && (
             <button
@@ -572,7 +623,7 @@ export const LoadCard = memo(function LoadCard({ load, searchQuery = "", isFavor
         >
           <div className="space-y-3 pt-1">
             <RouteRow load={load} route={route} places={places} query="" />
-            <RichListingText text={cargoShown} textClass="text-[14.5px] leading-[1.65]" />
+            <RawListingPresentation text={cargoShown} />
             {showMessage && <p className="text-xs italic leading-relaxed text-muted-foreground">{load.message}</p>}
           </div>
         </Sheet>
