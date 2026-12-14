@@ -31,3 +31,18 @@ test("tek rota ve yan bilgi çoklu rota sayılmaz", () => {
 test("çıkış bilinmiyorsa çoklu rota üretilmez", () => {
   assert.equal(bot("1 TIR BURSA, 1 TIR ANKARA").routes, undefined)
 })
+
+
+test("yön eki veya açık ayraç yoksa çıplak şehirlerden rota uydurulmaz", () => {
+  const a = bot("Konya Bursa İstanbul Ankara 24 ton tenteli");
+  assert.equal(a.from, undefined);
+  assert.equal(a.to, undefined);
+  assert.equal(a.routes, undefined);
+  assert.deepEqual(a.cities, ["Konya", "Bursa", "İstanbul", "Ankara"]);
+});
+
+test("yükleme / teslim ifadeleri açık rotayı korur", () => {
+  const a = bot("Konya yükleme Ankara teslim 24 ton tenteli");
+  assert.equal(a.from?.city, "Konya");
+  assert.equal(a.to?.city, "Ankara");
+});
