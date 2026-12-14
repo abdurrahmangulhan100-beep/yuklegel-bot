@@ -26,6 +26,8 @@ type ListingsViewProps = {
     last24h?: number
   }
   loading: boolean
+  dataError?: string | null
+  onRetry?: () => void
   activeFilter: string
   setActiveFilter: (filter: string) => void
   sourceFilter: "all" | "user" | "bot"
@@ -69,17 +71,30 @@ async function loadStat(city: string, mode: "dest" | "orig", premium: boolean): 
   try {
     const or = (fields: string[]) => fields.flatMap((f) => cityVariants(city).map((v) => `${f}.ilike.%${v}%`)).join(",")
     const cutoff = new Date(Date.now() - 14 * 86400000).toISOString()
-    let bq = supabase.from("bot_listings").select("from_city,to_city,cargo_detail,phone").gte("created_at", cutoff).or(or(["from_city", "to_city", "cargo_detail"]))
-    if (!premium) bq = bq.lte("created_at", new Date(Date.now() - FREE_DELAY_MINUTES * 60000).toISOString())
-    const uq = supabase.from("listings").select("from_city,to_city,cargo_detail,message").or(or(["from_city", "to_city", "cargo_detail", "message"]))
-    const [b, u] = await Promise.all([
-      bq.order("created_at", { ascending: false }).limit(400),
-      uq.order("created_at", { ascending: false }).limit(400),
-    ])
-    if (b.error && u.error) throw b.error
+    const makeBotQuery = () => {
+      let query = supabase.from("bot_listings").select("from_city,to_city,cargo_detail,phone").gte("created_at", cutoff).or(or(["from_city", "to_city", "cargo_detail"]))
+      if (!premium) query = query.lte("created_at", new Date(Date.now() - FREE_DELAY_MINUTES * 60000).toISOString())
+      return query
+    }
+    const makeUserQuery = () => supabase.from("listings").select("from_city,to_city,cargo_detail,message").or(or(["from_city", "to_city", "cargo_detail", "message"]))
+    // Şehir sayıları 400 satırla sınırlandırılmaz. İki kaynak da tamamen okunmadan
+    // kesin sayı üretmeyiz; aksi halde varış/çıkış şehirleri eksik veya yanıltıcı olur.
+    const PAGE = 500
+    const readAll = async (makeQuery: () => any) => {
+      const result: any[] = []
+      for (let offset = 0; ; offset += PAGE) {
+        const page = await makeQuery().order("created_at", { ascending: false }).range(offset, offset + PAGE - 1)
+        if (page.error) throw page.error
+        const batch = (page.data as any[]) ?? []
+        result.push(...batch)
+        if (batch.length < PAGE) break
+      }
+      return result
+    }
+    const [botRows, userRows] = await Promise.all([readAll(makeBotQuery), readAll(makeUserQuery)])
     const rows: { r: any; user: boolean }[] = [
-      ...((u.data as any[]) ?? []).map((r) => ({ r, user: true })),
-      ...((b.data as any[]) ?? []).map((r) => ({ r, user: false })),
+      ...userRows.map((r) => ({ r, user: true })),
+      ...botRows.map((r) => ({ r, user: false })),
     ]
     const map = new Map<string, number>()
     let total = 0
@@ -121,6 +136,8 @@ export function ListingsView({
   loads,
   stats,
   loading,
+  dataError = null,
+  onRetry,
   activeFilter,
   setActiveFilter,
   sourceFilter,
@@ -446,7 +463,16 @@ export function ListingsView({
       )}
 
       {/* İlan kartları */}
-      {loading ? (
+      {dataError ? (
+        <div role="alert" className="rounded-3xl border border-amber-500/30 bg-amber-500/[0.06] px-5 py-10 text-center">
+          <div className="mx-auto mb-3 grid size-14 place-items-center rounded-2xl bg-amber-500/10 text-amber-700 dark:text-amber-300">
+            <PackageSearch className="size-7" />
+          </div>
+          <p className="text-base font-bold text-foreground">İlanlar şu anda doğrulanamıyor</p>
+          <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">{dataError}</p>
+          <button type="button" onClick={onRetry} className="mt-5 inline-flex h-11 items-center justify-center rounded-xl bg-brand px-5 text-sm font-bold text-white transition-transform active:scale-95">Tekrar dene</button>
+        </div>
+      ) : loading ? (
         <div className="grid grid-cols-1 items-start gap-3 sm:gap-4 xl:grid-cols-2 xl:gap-5">
           {[0, 1, 2].map((i) => (
             <div key={i} className="animate-pulse overflow-hidden rounded-2xl border border-border bg-card p-4">
