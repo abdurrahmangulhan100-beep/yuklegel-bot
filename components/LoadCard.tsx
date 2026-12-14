@@ -1,7 +1,7 @@
 "use client"
 
 import { toast } from "@/lib/toast"
-import { hidePhones, maskPhones, cleanRaw } from "@/lib/listings"
+import { hidePhones, maskPhones } from "@/lib/listings"
 import { RichListingText } from "@/components/RichListingText"
 import { Phone, MessageCircle, Star, Check, Ban, Zap, ChevronDown, Share2, Copy, Flag, MoreHorizontal, MapPin, Truck, Clock, Weight, Ruler, Repeat2, Route as RouteIcon, Fuel, Wallet } from "lucide-react"
 import { Component, Fragment, memo, useEffect, useRef, useState } from "react"
@@ -118,43 +118,7 @@ const highlightMatch = (text: string, query: string) => {
 }
 
 
-// ── Ekranda okunaklı gösterim (veritabanındaki metne dokunulmaz) ──
-
-// Başka uygulama / kanal reklamı satırları ekranda gösterilmez (eski kayıtlar için)
-const AD_LINE = [
-  /\bgetir nakliye\b|\bucretsiz indir\w*|\bdiger ilanlar icin\b|\b(?:google play|play store|app store|apk)\b/,
-  /^(?:android|ios|iphone)(?: (?:android|ios|iphone))*$/,
-  /\buygulama\w*\b.{0,25}\b(?:indir\w*|yukle\w*)\b|\bindir\w*\b.{0,20}\b(?:android|ios)\b/,
-  /\b(?:kanalimiza|kanalimiz|bizi takip|abone ol\w*|takip edin)\b/,
-  /\bilanlari\s+\d+\s+ilan\b/,
-]
-const foldText = (line: string) =>
-  line
-    .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i").toLowerCase()
-    .replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim()
-const isAdLine = (line: string) => {
-  const n = foldText(line)
-  return AD_LINE.some((r) => r.test(n))
-}
-
-const toDisplayLines = (text: string) =>
-  text
-    .replace(/[ \t]+•[ \t]+/g, "\n")
-    .replace(/^•\s*/, "")
-    .split("\n")
-    .map((l) => l.trim())
-    .filter((l) => l && !isAdLine(l))
-
-// Ekran için: emoji/dekoratif semboller silinir (oklar "→" olur), süs çizgileri ve reklam satırları düşer.
-// Kelimelere, rakamlara, telefon ve satır sırasına dokunulmaz; veritabanındaki metin değişmez.
-const ARROWS = /[\u2190-\u21FF\u27F5-\u27FF\u2B00-\u2B11\u2794\u279C\u27A1\u27A4\u25B6\u25BA\u23E9]+/gu
-const toCleanDisplay = (text: string) =>
-  cleanRaw(text.replace(ARROWS, " {>} "))
-    .replace(/ ?\{>\} ?/g, " → ")
-    .split("\n")
-    .map((l) => l.trim())
-    .filter((l) => l && /[\p{L}\p{N}]/u.test(l) && !isAdLine(l))
-    .join("\n")
+// İlanın kaynak metni aynen korunur; yalnızca kart önizlemesinde telefonlar maskelenir.
 
 const PREVIEW_PX = 116 // Mobilde yaklaşık 5-6 satır; daha fazla ilan içeriği ilk bakışta görünür
 const FADE = "linear-gradient(to bottom, #000 78%, transparent 100%)"
@@ -206,8 +170,8 @@ export const LoadCard = memo(function LoadCard({ load, searchQuery = "", isFavor
   const hasPrice = Boolean(load.price) && load.price !== "₺0"
   const cargoClean = !isMissing(load.cargo) ? load.cargo : ""
   const cargoText = cargoClean || "Yük detayı belirtilmedi."
-  // Bot ilanında veritabanından gelen metin aynen gösterilir; satır, emoji ve telefon silinmez.
-  const cargoShown = toCleanDisplay(cargoText)
+  // Kaynak ilan metni değiştirilmez: satırlar, emojiler, oklar ve noktalama korunur.
+  const cargoShown = cargoText
   // Kartta numaralar kısmen gizli (gizlilik); tam numara ilan detayında ve Ara / WhatsApp butonlarında
   const cargoPreview = maskPhones(cargoShown)
 
